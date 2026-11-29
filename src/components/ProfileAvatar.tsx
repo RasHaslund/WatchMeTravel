@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
-type ProfileAvatarProps = { name: string; avatarUrl?: string };
+type ProfileAvatarProps = { 
+  name: string; 
+  avatarUrl?: string;
+  size?: number; 
+};
 
-export default function ProfileAvatar({ name, avatarUrl }: ProfileAvatarProps) {
+export default function ProfileAvatar({ name, avatarUrl, size = 44 }: ProfileAvatarProps) {
   const [failedImage, setFailedImage] = useState<string>();
   const initials = name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join('').toUpperCase();
 
   return (
-    <View style={styles.avatar}>
+    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
       {avatarUrl && avatarUrl !== failedImage
         ? <Image
             accessible={false}
@@ -16,7 +20,7 @@ export default function ProfileAvatar({ name, avatarUrl }: ProfileAvatarProps) {
             style={styles.image}
             onError={() => setFailedImage(avatarUrl)}
           />
-        : <Text style={styles.initials}>{initials || '?'}</Text>}
+        : <Text style={[styles.initials, { fontSize: size * 0.4 }]}>{initials || '?'}</Text>}
     </View>
   );
 }

@@ -44,6 +44,7 @@ function TravelCard({ travel }: { travel: TravelPreview }) {
     >
       <View style={styles.caption}>
         <Text style={styles.title}>{travel.title}</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={styles.place}>{travel.place}</Text>
         <Text style={styles.dates}>
           {travel.startDate.toDate().toLocaleDateString('da-DK')}
@@ -51,13 +52,14 @@ function TravelCard({ travel }: { travel: TravelPreview }) {
           {travel.endDate.toDate().toLocaleDateString('da-DK')}
         </Text>
       </View>
+      </View>
     </ImageBackground>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    height: 200,
+    height: 150,
     justifyContent: 'flex-end',
     borderRadius: 16,
     overflow: 'hidden',
@@ -65,7 +67,7 @@ const styles = StyleSheet.create({
   },
   caption: {
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 7,
     backgroundColor: 'rgba(0, 0, 0, 0.55)',
   },
   title: { color: '#FFFFFF', fontSize: 24, fontWeight: '700' },

@@ -1,7 +1,9 @@
+import ProfileAvatar from '@/components/ProfileAvatar';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   Animated,
   Image,
   Platform,
@@ -15,9 +17,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import TravelList from '../../components/TravelList';
 import { confirmLogout } from '../../lib/logout';
-import { updateAvatar } from '../../lib/profiles';
+import { Profile, updateAvatar, watchProfile } from '../../lib/profiles';
 import { useSessionUser } from '../../lib/session';
 import { reserveTravelId, saveTravel } from '../../lib/travels';
+
+const AVATAR_SIZE = 50;
 
 function today() {
   const date = new Date();
@@ -46,12 +50,21 @@ export default function MyTravelsScreen() {
   const [formError, setFormError] = useState('');
   const [avatarStatus, setAvatarStatus] = useState('');
   const [isUpdatingAvatar, setIsUpdatingAvatar] = useState(false);
+  const [profile, setProfile] = useState<Profile | null>(null);
 
   const canCreateTravel =
     travelTitle.trim().length > 0 &&
     travelPlace.trim().length > 0 &&
     coverImageUri !== null &&
     endDate >= startDate;
+
+
+  useEffect(() => {
+    if (!ownerId) return;
+    return watchProfile(ownerId, (profile) => setProfile(profile), () => setProfile(null));
+  }, [ownerId]);
+
+
 
   async function pickCoverImage() {
     setFormError('');
@@ -72,13 +85,20 @@ export default function MyTravelsScreen() {
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] });
       if (!result.canceled) {
         await updateAvatar(ownerId, result.assets[0].uri);
-        setAvatarStatus('Profilbilledet er gemt.');
+        Alert.alert('Profilbilledet er gemt.');
       }
     } catch {
       setAvatarStatus('Kunne ikke gemme profilbilledet. Prøv igen.');
     } finally {
       setIsUpdatingAvatar(false);
     }
+  }
+
+  function confirmChangeAvatar() {
+    Alert.alert('Skift profilbillede?', 'Vil du vælge et nyt profilbillede?', [
+      { text: 'Annuller', style: 'cancel' },
+      { text: 'Vælg billede', onPress: changeAvatar },
+    ]);
   }
 
   async function createTravel() {
@@ -125,15 +145,18 @@ export default function MyTravelsScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.logoutRow, { paddingTop: top + 8 }]}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={changeAvatar}
-          disabled={isCreatingTravel || isUpdatingAvatar}
-          style={styles.logoutButton}
-        >
-          <Text style={styles.logoutText}>{isUpdatingAvatar ? 'Gemmer billede…' : 'Skift profilbillede'}</Text>
-        </Pressable>
+      <View style={[styles.logoutRow, { paddingTop: top + 8 }, { justifyContent: 'space-between', alignItems: 'center', gap: 12 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={confirmChangeAvatar}
+            disabled={isCreatingTravel || isUpdatingAvatar}
+            style={styles.avatarButton}
+          >
+            <ProfileAvatar size={AVATAR_SIZE} name={profile?.displayName ?? 'Ukendt'} avatarUrl={profile?.avatarUrl} />
+          </Pressable>
+          <Text style={styles.profileName}>{profile?.displayName ?? 'Ukendt'}</Text>
+        </View>
         <Pressable
           accessibilityRole="button"
           onPress={confirmLogout}
@@ -143,7 +166,7 @@ export default function MyTravelsScreen() {
           <Text style={styles.logoutText}>Log ud</Text>
         </Pressable>
       </View>
-      {avatarStatus !== '' && <Text accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>{avatarStatus}</Text>}
+    
       {ownerId && <TravelList ownerId={ownerId} emptyText="Du har endnu ingen rejser." />}
       {showForm && (
         <View style={styles.form}>
@@ -304,6 +327,25 @@ const styles = StyleSheet.create({
   logoutText: {
     color: '#837f7f',
     fontSize: 12,
+    fontWeight: '600',
+  },
+  avatarButton: {
+    width: AVATAR_SIZE,
+    height: AVATAR_SIZE,
+    alignSelf: 'center',
+    alignItems: 'center',
+  },
+  profileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: 12,
+    paddingHorizontal: 16,
+    marginBottom: 8,
+  },
+  profileName: {
+    color: '#253352',
+    fontSize: 16,
     fontWeight: '600',
   },
 });
