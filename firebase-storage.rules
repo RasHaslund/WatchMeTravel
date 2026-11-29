@@ -1,0 +1,33 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function canUpload(uid, maxBytes) {
+      return signedIn()
+        && request.auth.uid == uid
+        && request.resource.contentType == 'image/jpeg'
+        && request.resource.size > 0
+        && request.resource.size <= maxBytes;
+    }
+
+    match /profile-avatars/{uid}/avatar.jpg {
+      allow get: if signedIn();
+      allow create, update: if canUpload(uid, 256 * 1024);
+    }
+
+    match /travel-covers/{uid}/{fileName} {
+      allow get: if signedIn();
+      allow create, update: if fileName.matches('[A-Za-z0-9]+[.]jpg') && canUpload(uid, 4 * 1024 * 1024);
+    }
+
+    match /postcard-images/{uid}/{travelId}/{fileName} {
+      allow get: if signedIn();
+      allow create, update: if travelId.matches('[A-Za-z0-9]+')
+        && fileName.matches('[A-Za-z0-9]+[.]jpg')
+        && canUpload(uid, 4 * 1024 * 1024);
+    }
+  }
+}

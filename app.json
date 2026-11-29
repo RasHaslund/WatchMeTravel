@@ -7,17 +7,34 @@
     "scheme": "watchmetravel",
     "userInterfaceStyle": "automatic",
     "android": {
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.watchmetravel.app",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "output": "server"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "@react-native-community/datetimepicker",
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "dynamic"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "ios": {
+      "bundleIdentifier": "com.watchmetravel.app",
+      "googleServicesFile": "./GoogleService-Info.plist"
     }
   }
 }

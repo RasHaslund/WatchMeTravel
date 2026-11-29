@@ -1,40 +1,45 @@
 import { Link } from 'expo-router';
-import { useState } from 'react';
-import { FlatList, View } from 'react-native';
-import Feed_Screen from '../../screens/TravelsScreen';
-import { examplePost, exampleUsers } from '../../data/examples.js';
+import { useEffect, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import ProfileAvatar from '../../components/ProfileAvatar';
+import { watchProfiles, type Profile } from '../../lib/profiles';
+import { useSessionUser } from '../../lib/session';
 
+export default function ExploreScreen() {
+  const currentUser = useSessionUser();
+  const { top } = useSafeAreaInsets();
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [status, setStatus] = useState('Henter profiler…');
 
-const posts = [examplePost];
-
-export default function FeedScreen() {
-
-  // Husker brugerens valg af sektion i state
-  const [activeSection, setActiveSection] = useState<'explore' | 'mine'>('explore');
+  useEffect(() => watchProfiles(
+    (result) => {
+      setProfiles(result);
+      setStatus('Der er endnu ingen andre profiler.');
+    },
+    () => setStatus('Kunne ikke hente profiler.'),
+  ), []);
 
   return (
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-
-      <View style={{ flex: 1, alignSelf: 'stretch', paddingTop: 24 }}>
-        {activeSection === 'explore' ? (
-          <FlatList
-            data={exampleUsers}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item: user }) => (
-            <Link
-              href={{ pathname: '/users/[userId]', params: { userId: user.id } }}
-              style={{ paddingHorizontal: 24, paddingVertical: 12 }}
-            >
-              {user.name}
-            </Link>
-          )}
-          />
-          ) : (
-            <Feed_Screen posts={posts} />
-        
-            )}
-      </View>
-
-    </View>
+    <FlatList
+      data={profiles.filter((profile) => profile.uid !== currentUser?.uid)}
+      keyExtractor={(profile) => profile.uid}
+      contentContainerStyle={[styles.list, { paddingTop: top + 16 }]}
+      ListEmptyComponent={<Text>{status}</Text>}
+      renderItem={({ item }) => (
+        <Link href={{ pathname: '/users/[userId]', params: { userId: item.uid } }} asChild>
+          <Pressable accessibilityLabel={item.displayName} style={styles.row}>
+            <ProfileAvatar name={item.displayName} avatarUrl={item.avatarUrl} />
+            <Text style={styles.name}>{item.displayName}</Text>
+          </Pressable>
+        </Link>
+      )}
+    />
   );
 }
+
+const styles = StyleSheet.create({
+  list: { paddingHorizontal: 24 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  name: { color: '#253352', fontSize: 16 },
+});

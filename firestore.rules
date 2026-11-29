@@ -1,0 +1,62 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /travels/{travelId} {
+      allow read: if request.auth != null;
+
+      allow create: if request.auth != null
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.place is string
+        && request.resource.data.place.size() > 0
+        && request.resource.data.startDate is timestamp
+        && request.resource.data.endDate is timestamp
+        && request.resource.data.endDate >= request.resource.data.startDate
+        && request.resource.data.coverImageUrl is string
+        && request.resource.data.coverImageUrl.size() > 0
+        && (!('coverImagePath' in request.resource.data)
+          || request.resource.data.coverImagePath == 'travel-covers/' + request.auth.uid + '/' + travelId + '.jpg');
+    }
+
+    match /users/{uid} {
+      function validProfile() {
+        let profile = request.resource.data;
+        return profile.keys().hasAll(['displayName'])
+          && profile.keys().hasOnly(['displayName', 'avatarPath', 'avatarUrl'])
+          && profile.displayName is string
+          && profile.displayName.size() > 0
+          && profile.displayName.size() <= 30
+          && profile.displayName.matches('.*\\S.*')
+          && ((!('avatarPath' in profile) && !('avatarUrl' in profile))
+            || (profile.avatarPath == 'profile-avatars/' + uid + '/avatar.jpg'
+              && profile.avatarUrl is string
+              && profile.avatarUrl.size() > 0
+              && profile.avatarUrl.size() <= 2048));
+      }
+
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid && validProfile();
+    }
+
+    match /postcards/{postId} {
+      function validPostcard() {
+        let post = request.resource.data;
+        return post.keys().hasOnly(['ownerId', 'travelId', 'title', 'note', 'placeName', 'imagePath', 'imageUrl', 'createdAt'])
+          && post.ownerId == request.auth.uid
+          && post.travelId is string
+          && post.travelId.matches('[A-Za-z0-9]+')
+          && get(/databases/$(database)/documents/travels/$(post.travelId)).data.ownerId == request.auth.uid
+          && post.title is string && post.title.size() > 0 && post.title.size() <= 120
+          && post.note is string && post.note.size() <= 2000
+          && post.placeName is string && post.placeName.size() > 0
+          && post.createdAt is timestamp
+          && post.imagePath == 'postcard-images/' + request.auth.uid + '/' + post.travelId + '/' + postId + '.jpg'
+          && post.imageUrl is string && post.imageUrl.size() > 0 && post.imageUrl.size() <= 2048;
+      }
+
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && validPostcard();
+    }
+  }
+}

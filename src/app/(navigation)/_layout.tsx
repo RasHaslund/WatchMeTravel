@@ -1,5 +1,5 @@
 import { Link, Stack, usePathname } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Image, Pressable, Text, View, useWindowDimensions } from 'react-native';
 
 
@@ -24,9 +24,7 @@ export default function NavigationLayout() {
 
   const screen = useWindowDimensions();
   const pathname = usePathname();
-  const indicator = useRef(
-    new Animated.Value(pathname === '/my-travels' ? 1 : 0)
-  ).current;
+  const [indicator] = useState(() => new Animated.Value(pathname === '/my-travels' ? 1 : 0));
 
   useEffect(() => {
 
@@ -41,7 +39,6 @@ export default function NavigationLayout() {
     inputRange: [0, 1],
     outputRange: ['0%', '50%'],
   });
-
 
   return (
     <View style={{ flex: 1 }}>
@@ -92,7 +89,7 @@ export default function NavigationLayout() {
               style={{
                 flex: 1,
                 alignItems: 'center',
-                paddingTop: 12,
+                paddingVertical: 18,
                 gap: 10,
               }}
             >
