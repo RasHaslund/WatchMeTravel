@@ -1,5 +1,5 @@
 import { Image, Text, View, StyleSheet } from 'react-native';
-import PostcardGallery from './PostcardGallery';
+import PostcardGallery from './createPostcard/postcardImages/PostcardGallery';
 
 type PostCardProps = {
   post: {

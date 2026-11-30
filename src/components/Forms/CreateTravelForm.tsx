@@ -1,9 +1,9 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { reserveTravelId, saveTravel } from '../lib/travels';
-import { formStyles } from '../styles/formStyles';
-import DateRangeFields, { todayDateRange } from './DateRangeFields';
+import { reserveTravelId, saveTravel } from '../../lib/travels';
+import { formStyles } from '../../styles/formStyles';
+import DateRangeFields, { todayDateRange } from '../DateRangeFields';
 
 type Props = {
   ownerId: string;
@@ -106,7 +106,7 @@ export default function CreateTravelForm({ ownerId, visible, isSaving, onSaved, 
         disabled={isSaving}
         accessibilityRole="button"
       >
-        <Image source={require('../assets/icons/addImages.png')} style={styles.coverButtonIcon} accessible={false} />
+        <Image source={require('../../assets/icons/addImages.png')} style={styles.coverButtonIcon} accessible={false} />
         <Text style={[formStyles.actionText, styles.coverButtonText]}>
           {coverImageUri ? 'Skift billede' : 'Vælg forsidebillede'}
         </Text>
@@ -118,6 +118,7 @@ export default function CreateTravelForm({ ownerId, visible, isSaving, onSaved, 
       <Pressable
         style={[
           formStyles.actionButton,
+          formStyles.actionButtonWithIcon,
           formStyles.primaryActionButton,
           styles.createButton,
           { width: width * 0.4, opacity: canCreateTravel && !isSaving ? 1 : 0.4 },
@@ -126,6 +127,13 @@ export default function CreateTravelForm({ ownerId, visible, isSaving, onSaved, 
         disabled={!canCreateTravel || isSaving}
         accessibilityRole="button"
       >
+        {!isSaving && (
+          <Image
+            source={require('../../assets/icons/MyTravels.png')}
+            style={[formStyles.actionIcon, styles.createButtonIcon]}
+            accessible={false}
+          />
+        )}
         <Text style={[formStyles.actionText, styles.createButtonText]}>{isSaving ? 'Gemmer…' : 'Opret rejse'}</Text>
       </Pressable>
     </View>
@@ -136,8 +144,9 @@ const styles = StyleSheet.create({
   coverButton: { flexDirection: 'row', gap: 8 },
   coverButtonIcon: { width: 20, height: 20 },
   coverButtonText: { paddingRight: 8 },
-  createButton: { padding: 16, borderWidth: 0 },
-  createButtonText: { fontSize: 16 },
+  createButton: { padding: 16, paddingHorizontal: 8, borderWidth: 0 },
+  createButtonIcon: { tintColor: '#fff' },
+  createButtonText: { fontSize: 16, flexShrink: 1 },
   form: {
     padding: 16,
     gap: 12,

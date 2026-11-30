@@ -44,6 +44,22 @@ export const formStyles = StyleSheet.create({
     fontSize: 14,
     fontWeight: 'bold',
   },
+  actionButtonWithIcon: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  formSection: {
+    marginHorizontal: 16,
+    padding: 12,
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 14,
+  },
+  actionTextWithIcon: { paddingRight: 8 },
+  actionIcon: {
+    width: 20,
+    height: 20,
+  },
   imagePreview: {
     width: '80%',
     height: 120,

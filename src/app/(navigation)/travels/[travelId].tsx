@@ -1,12 +1,13 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Animated, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import CreatePostcardForm from '../../../components/CreatePostcardForm';
+import { Animated, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import CreatePostcardForm from '../../../components/Forms/CreatePostcardForm';
 import PostCard from '../../../components/PostCard';
 import { TravelCard } from '../../../components/TravelList';
 import { postcardPreview, watchPostcards, type SavedPostcard } from '../../../lib/postcards';
 import { useSessionUser } from '../../../lib/session';
 import { watchTravel, type TravelPreview } from '../../../lib/travels';
+import { formStyles } from '../../../styles/formStyles';
 
 export default function TravelScreen() {
   const { travelId } = useLocalSearchParams<{ travelId: string }>();
@@ -102,6 +103,7 @@ export default function TravelScreen() {
             <Pressable
               style={({ pressed }) => [
                 styles.buttonAddPostcard,
+                !showForm && formStyles.actionButtonWithIcon,
                 showForm && styles.buttonCancelPostcard,
                 { width: width * 0.4, opacity: pressed ? 0.7 : 1 },
               ]}
@@ -111,8 +113,15 @@ export default function TravelScreen() {
               disabled={isCreatingPostcard}
               accessibilityRole="button"
             >
+              {!showForm && (
+                <Image
+                  source={require('../../../assets/icons/postCard.png')}
+                  style={[formStyles.actionIcon, styles.addPostcardIcon]}
+                  accessible={false}
+                />
+              )}
               <Text style={styles.buttonAddPostcardText}>
-                {showForm ? 'Annuller' : '+ Tilføj postkort'}
+                {showForm ? 'Annuller' : 'Tilføj postkort'}
               </Text>
             </Pressable>
           </Animated.View>
@@ -131,10 +140,12 @@ const styles = StyleSheet.create({
   formActions: { backgroundColor: '#fff' },
   buttonAddPostcard: {
     padding: 16,
+    paddingHorizontal: 8,
     backgroundColor: '#6d907c',
     borderRadius: 50,
     alignItems: 'center',
     alignSelf: 'center',
+    justifyContent: 'center',
     margin: 16,
     shadowColor: '#262e41',
     shadowOpacity: 0.45,
@@ -144,8 +155,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#995d65',
     marginTop: 8,
   },
+  addPostcardIcon: { tintColor: '#fff' },
   buttonAddPostcardText: {
     color: '#fff',
+    flexShrink: 1,
     fontSize: 16,
     fontWeight: 'bold',
   },

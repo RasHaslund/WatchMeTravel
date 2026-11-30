@@ -2,7 +2,7 @@ import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/d
 import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { formStyles } from '../styles/formStyles';
 
-type DateRange = { startDate: Date; endDate: Date };
+export type DateRange = { startDate: Date; endDate: Date };
 
 type Props = {
   value: DateRange;

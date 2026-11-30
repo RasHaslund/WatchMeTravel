@@ -1,4 +1,4 @@
-import CreateTravelForm from '@/components/CreateTravelForm';
+import CreateTravelForm from '@/components/Forms/CreateTravelForm';
 import ProfileAvatar from '@/components/ProfileAvatar';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';

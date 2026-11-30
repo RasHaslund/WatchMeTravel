@@ -10,7 +10,7 @@ import {
     View,
 } from 'react-native';
 import CreateAccountForm from '../components/CreateAccountForm';
-import LoginForm from '../components/LoginForm';
+import LoginForm from '../components/Forms/LoginForm';
 import { confirmLogout } from '../lib/logout';
 import { useSessionUser } from '../lib/session';
 

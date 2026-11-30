@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Text, TextInput, View, Pressable } from 'react-native';
-import { auth, signInWithEmailAndPassword } from '../lib/firebase';
-import { formStyles } from '../styles/formStyles';
+import { auth, signInWithEmailAndPassword } from '../../lib/firebase';
+import { formStyles } from '../../styles/formStyles';
 
 export default function LoginForm() {
   const [email, setEmail] = useState('');
