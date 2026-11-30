@@ -1,7 +1,16 @@
 import { collection, db, doc, getDocFromServer, onSnapshot, query, setDoc, uploadImage, where } from './firebase';
 import { compressTravelImage } from './images';
 
-type PostcardFields = { title: string; note: string; placeName: string };
+type PostcardFields = {
+  title: string;
+  note: string;
+  placeName: string;
+  location?: {
+    latitude: number;
+    longitude: number;
+  };
+};
+
 type PostcardDocument = PostcardFields & {
   travelId: string;
   imageUrl: string;

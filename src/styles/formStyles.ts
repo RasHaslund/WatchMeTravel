@@ -18,11 +18,12 @@ export const formStyles = StyleSheet.create({
   },
   label: {
     color: '#253352',
-    fontWeight: '600',
+    fontWeight: '700',
     textAlign: 'left',
+    paddingTop: 5,
   },
   actionButton: {
-    padding: 16,
+    padding: 10,
     borderColor: '#b6c7ef',
     borderWidth: 2,
     borderRadius: 50,
@@ -38,7 +39,7 @@ export const formStyles = StyleSheet.create({
   },
   actionText: {
     color: '#253352',
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: 'bold',
   },
   imagePreview: {

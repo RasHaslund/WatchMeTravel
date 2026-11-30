@@ -42,7 +42,10 @@ service cloud.firestore {
     match /postcards/{postId} {
       function validPostcard() {
         let post = request.resource.data;
-        return post.keys().hasOnly(['ownerId', 'travelId', 'title', 'note', 'placeName', 'imagePath', 'imageUrl', 'createdAt'])
+        return post.keys().hasOnly([
+          'ownerId', 'travelId', 'title', 'note', 'placeName',
+          'imagePath', 'imageUrl', 'createdAt', 'location'
+        ])
           && post.ownerId == request.auth.uid
           && post.travelId is string
           && post.travelId.matches('[A-Za-z0-9]+')
@@ -52,7 +55,16 @@ service cloud.firestore {
           && post.placeName is string && post.placeName.size() > 0
           && post.createdAt is timestamp
           && post.imagePath == 'postcard-images/' + request.auth.uid + '/' + post.travelId + '/' + postId + '.jpg'
-          && post.imageUrl is string && post.imageUrl.size() > 0 && post.imageUrl.size() <= 2048;
+          && post.imageUrl is string && post.imageUrl.size() > 0 && post.imageUrl.size() <= 2048
+          && (!('location' in post)
+          || (post.location is map
+            && post.location.keys().hasOnly(['latitude', 'longitude'])
+            && post.location.latitude is number
+            && post.location.latitude >= -90
+            && post.location.latitude <= 90
+            && post.location.longitude is number
+            && post.location.longitude >= -180
+            && post.location.longitude <= 180));
       }
 
       allow read: if request.auth != null;
