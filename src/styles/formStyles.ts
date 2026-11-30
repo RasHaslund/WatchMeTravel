@@ -24,18 +24,20 @@ export const formStyles = StyleSheet.create({
   },
   actionButton: {
     padding: 10,
+    marginBottom: 8,
     borderColor: '#b6c7ef',
     borderWidth: 2,
     borderRadius: 50,
     alignItems: 'center',
     alignSelf: 'center',
+    justifyContent: 'center',
     shadowColor: '#262e41',
     shadowOpacity: 0.75,
     shadowRadius: 20,
   },
   primaryActionButton: {
     backgroundColor: '#6d907c',
-    borderColor: '#6d907c',
+    borderColor: '#6d907c'
   },
   actionText: {
     color: '#253352',

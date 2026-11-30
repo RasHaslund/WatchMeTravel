@@ -108,10 +108,12 @@ export default function MyTravelsScreen() {
 
       {ownerId && <TravelList ownerId={ownerId} emptyText="Du har endnu ingen rejser." />}
 
-     {/* lag til at gøre baggrunden af formularen mørk */}
       {showForm && (
-        <View
-          pointerEvents="none"
+        <Pressable
+          onPress={() => setShowForm(false)}
+          disabled={isCreatingTravel}
+          accessibilityRole="button"
+          accessibilityLabel="Luk rejseformular"
           style={[
             StyleSheet.absoluteFill,
             { backgroundColor: 'rgba(0, 0, 0, 0.4)' },

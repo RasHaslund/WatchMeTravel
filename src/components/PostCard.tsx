@@ -6,6 +6,8 @@ type PostCardProps = {
     title: string;
     note: string;
     createdAt: string;
+    startDate?: Date;
+    endDate?: Date;
     imageUris: string[];
     placeName: string;
   };
@@ -13,13 +15,18 @@ type PostCardProps = {
 };
 
 export default function PostCard({ post, showGallery = false }: PostCardProps) {
-  const formattedDate = new Date(post.createdAt).toLocaleString('da-DK', {
+  let formattedDate = new Date(post.createdAt).toLocaleString('da-DK', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   });
+  if (post.startDate && post.endDate) {
+    const start = post.startDate.toLocaleDateString('da-DK', { dateStyle: 'medium' });
+    const end = post.endDate.toLocaleDateString('da-DK', { dateStyle: 'medium' });
+    formattedDate = start === end ? start : `${start} – ${end}`;
+  }
 
   return (
     <View style={[styles.preview, !showGallery && styles.cover]}>

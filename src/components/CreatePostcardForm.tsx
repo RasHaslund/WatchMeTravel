@@ -1,11 +1,13 @@
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
+import { Pedometer } from 'expo-sensors';
 import { useRef, useState } from 'react';
-import { Keyboard, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import MapView, { Marker, type LatLng } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MAX_POSTCARD_IMAGES, reservePostcardId, savePostcard } from '../lib/postcards';
 import { formStyles } from '../styles/formStyles';
-import * as Location from 'expo-location';
+import DateRangeFields, { todayDateRange } from './DateRangeFields';
 import PostcardGallery from './PostcardGallery';
 
 type CreatePostcardFormProps = {
@@ -17,19 +19,24 @@ type CreatePostcardFormProps = {
   onSaved: () => void;
 };
 
+type DailyStepCount = { date: Date; steps: number };
+const STEP_HISTORY_MS = 7 * 24 * 60 * 60 * 1000;
 
 export default function CreatePostcardForm({ ownerId, travelId, placeName, isSaving, onSavingChange, onSaved }: CreatePostcardFormProps) {
+  const { width } = useWindowDimensions();
   
   //Postcard props states
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
+  const [dateRange, setDateRange] = useState(todayDateRange);
   const [imageUris, setImageUris] = useState<string[]>([]);
 
   //States
   const [error, setError] = useState('');
   const pendingId = useRef<string | undefined>(undefined);
   const saving = useRef(false);
-  const canSave = title.trim().length > 0 && imageUris.length > 0 && !isSaving;
+  const canSave = title.trim().length > 0 && imageUris.length > 0
+    && dateRange.endDate >= dateRange.startDate && !isSaving;
 
   //Map
   const [showMap, setShowMap] = useState(false);
@@ -42,7 +49,11 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
   const [searchError, setSearchError] = useState('');
   const mapRef = useRef<MapView>(null);
   const { bottom } = useSafeAreaInsets();
-  
+
+  //Steps per day
+  const [dailySteps, setDailySteps] = useState<DailyStepCount[]>([]);
+  const [isLoadingSteps, setIsLoadingSteps] = useState(false);
+  const [stepsError, setStepsError] = useState('');
 
   async function pickImages() {
     try {
@@ -78,6 +89,56 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
     setLocationName(placeLabel);
   }
 
+
+  async function getSteps() {
+    const now = new Date();
+    const { startDate, endDate } = dateRange;
+    setDailySteps([]);
+    setStepsError('');
+
+    if (Platform.OS !== 'ios') {
+      setStepsError('Skridthistorik er kun tilgængelig på iPhone.');
+      return;
+    }
+    if (endDate > now) {
+      setStepsError('Vælg en slutdato senest i dag.');
+      return;
+    }
+    if (startDate.getTime() < now.getTime() - STEP_HISTORY_MS) {
+      setStepsError('Skridt kan kun hentes for de seneste syv døgn. Vælg en nyere startdato.');
+      return;
+    }
+
+    setIsLoadingSteps(true);
+    try {
+      if (!(await Pedometer.isAvailableAsync())) {
+        setStepsError('Skridttælleren er ikke tilgængelig på denne enhed.');
+        return;
+      }
+      const { granted } = await Pedometer.requestPermissionsAsync();
+      if (!granted) {
+        setStepsError('Giv adgang til Bevægelse og fitness i Indstillinger for at hente skridt.');
+        return;
+      }
+
+      const results: DailyStepCount[] = [];
+      let day = new Date(startDate);
+      while (day <= endDate) {
+        const nextDay = new Date(day);
+        nextDay.setDate(nextDay.getDate() + 1);
+        const until = nextDay < now ? nextDay : now;
+        const steps = day < until ? (await Pedometer.getStepCountAsync(day, until)).steps : 0;
+        results.push({ date: day, steps });
+        day = nextDay;
+      }
+      setDailySteps(results);
+    } catch {
+      setStepsError('Kunne ikke hente skridt. Prøv igen.');
+    } finally {
+      setIsLoadingSteps(false);
+    }
+  }
+
   async function save() {
     if (!canSave || saving.current) return;
 
@@ -93,6 +154,7 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
         title: title.trim(),
         note: note.trim(),
         placeName,
+        ...dateRange,
         ...(postcardLocation ? { location: postcardLocation } : {}),
       }, imageUris, isRetry);
 
@@ -138,161 +200,258 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
   }
 
   return (
-    <View style={styles.form}>
-      <View style={formStyles.field}>
-        <Text style={formStyles.label}>Titel</Text>
+    <View style={styles.panel}>
+      <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+        <View style={[styles.formSection, styles.textBorder, styles.titleSection]}>
+          <Text style={formStyles.label}>Titel</Text>
 
-        <TextInput
-          accessibilityLabel="Postkortets titel"
-          placeholder="Fx Solnedgang på Ko Samui"
-          value={title}
-          onChangeText={setTitle}
-          editable={!isSaving}
-          maxLength={120}
-          style={formStyles.input}
-        />
-      </View>
-
-      {postcardLocation && (
-        <View style={formStyles.field}>
-          <Text style={formStyles.label}>Valgt lokation</Text>
-          <Text style={[{textAlign: 'center'}, {fontWeight: 300, fontSize: 10, color: 'gray'}]}>
-            {postcardLocation.latitude.toFixed(5)}, {postcardLocation.longitude.toFixed(5)} 
-          </Text>
-          <Text style={[{textAlign: 'center'}, {fontWeight: 600, fontSize: 15, color: 'green'}]}>
-            {locationName}
-          </Text>
+          <TextInput
+            accessibilityLabel="Postkortets titel"
+            placeholder="Fx Solnedgang på Ko Samui"
+            value={title}
+            onChangeText={setTitle}
+            editable={!isSaving}
+            maxLength={120}
+            underlineColorAndroid="transparent"
+            style={[formStyles.input, styles.borderlessInput]}
+          />
         </View>
-      )}
 
-      <Pressable
-        style={formStyles.actionButton}
-        onPress={() => {
-          setSelectedLocation(postcardLocation);
-          setShowMap(true);
-        }}
-        disabled={isSaving}
-        accessibilityRole="button"
-      >
-        <Text style={formStyles.actionText}>{postcardLocation ? 'Ændre sted' : 'Vælg sted'}</Text>
-      </Pressable>
+        <View style={[styles.formSection, styles.stepsBorder]}>
+          <DateRangeFields
+            style={{ marginHorizontal: 0 }}
+            value={dateRange}
+            onChange={(newRange) => {
+              setDateRange(newRange);
+              setDailySteps([]);
+              setStepsError('');
+            }}
+            disabled={isSaving || isLoadingSteps}
+          />
 
-      <Modal
-        visible={showMap}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setShowMap(false)}
-      >
-        <View style={styles.mapModalContainer}>
-          <View style={styles.mapModal}>
-            <MapView
-              ref={mapRef}
-              style={{ flex: 1 }}
-              initialRegion={{
-                latitude: 55.6761,
-                longitude: 12.5683,
-                latitudeDelta: 100,
-                longitudeDelta: 100,
-              }}
-              onPress={(event) => setSelectedLocation(event.nativeEvent.coordinate)}
-            >
-              {selectedLocation && <Marker coordinate={selectedLocation} />}
-            </MapView>
+          <Pressable
+            style={[formStyles.actionButton, styles.actionButtonWithIcon, styles.stepsBorder]}
+            onPress={getSteps}
+            disabled={isSaving || isLoadingSteps}
+            accessibilityRole="button"
+          >
+            <Image source={require('../assets/icons/steps.png')} style={styles.actionIcon} accessible={false} />
+            <Text style={[formStyles.actionText, styles.actionTextWithIcon]}>
+              {isLoadingSteps ? 'Henter skridt…' : 'Hent skridt'}
+            </Text>
+          </Pressable>
 
-            <View style={styles.mapSearchbar}>
-              <View>
-                <TextInput
-                  style={[formStyles.input, styles.mapSearchInput]}
-                  accessibilityLabel="Søg efter et sted"
-                  placeholder="Fx Ko Samui, Thailand"
-                  value={searchText}
-                  onChangeText={setSearchText}
-                  returnKeyType="search"
-                  onSubmitEditing={searchPlace}
-                />
+          {stepsError !== '' && <Text accessibilityRole="alert" style={formStyles.error}>{stepsError}</Text>}
+          {dailySteps.length > 0 && (
+            <View style={formStyles.field}>
+              <Text style={formStyles.label}>Skridt pr. dag</Text>
+              {dailySteps.map(({ date, steps }) => (
+                <View key={date.toISOString()} style={styles.dailyStepsRow}>
+                  <Text>{date.toLocaleDateString('da-DK')}</Text>
+                  <Text>{steps.toLocaleString('da-DK')} skridt</Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+
+        <View style={[styles.formSection, styles.locationBorder]}>
+          <Text style={formStyles.label}>Sted</Text>
+          {postcardLocation && (
+            <>
+              <Text style={[{textAlign: 'center'}, {fontWeight: 300, fontSize: 10, color: 'gray'}]}>
+                {postcardLocation.latitude.toFixed(5)}, {postcardLocation.longitude.toFixed(5)}
+              </Text>
+              <Text style={[{textAlign: 'center'}, {fontWeight: 600, fontSize: 15, color: 'green'}]}>
+                {locationName}
+              </Text>
+            </>
+          )}
+
+          <Pressable
+            style={[formStyles.actionButton, styles.actionButtonWithIcon, styles.locationBorder]}
+            onPress={() => {
+              setSelectedLocation(postcardLocation);
+              setShowMap(true);
+            }}
+            disabled={isSaving}
+            accessibilityRole="button"
+          >
+            <Image source={require('../assets/icons/location.png')} style={styles.actionIcon} accessible={false} />
+            <Text style={[formStyles.actionText, styles.actionTextWithIcon]}>
+              {postcardLocation ? 'Ændre sted' : 'Vælg sted'}
+            </Text>
+          </Pressable>
+        </View>
+
+        <Modal
+          visible={showMap}
+          animationType="slide"
+          transparent
+          onRequestClose={() => setShowMap(false)}
+        >
+          <View style={styles.mapModalContainer}>
+            <View style={styles.mapModal}>
+              <MapView
+                ref={mapRef}
+                style={{ flex: 1 }}
+                initialRegion={{
+                  latitude: 55.6761,
+                  longitude: 12.5683,
+                  latitudeDelta: 100,
+                  longitudeDelta: 100,
+                }}
+                onPress={(event) => setSelectedLocation(event.nativeEvent.coordinate)}
+              >
+                {selectedLocation && <Marker coordinate={selectedLocation} />}
+              </MapView>
+
+              <View style={styles.mapSearchbar}>
+                <View>
+                  <TextInput
+                    style={[formStyles.input, styles.mapSearchInput]}
+                    accessibilityLabel="Søg efter et sted"
+                    placeholder="Fx Ko Samui, Thailand"
+                    value={searchText}
+                    onChangeText={setSearchText}
+                    returnKeyType="search"
+                    onSubmitEditing={searchPlace}
+                  />
+                  <Pressable
+                    style={[styles.mapSearchButton, !searchText.trim() && styles.disabledButton]}
+                    onPress={searchPlace}
+                    disabled={!searchText.trim()}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.mapButtonText}>Søg</Text>
+                  </Pressable>
+                </View>
+                {searchError && <Text style={formStyles.error}>{searchError}</Text>}
+              </View>
+
+              <View style={[styles.mapButtons, { bottom: bottom + 12 }]}>
                 <Pressable
-                  style={[styles.mapSearchButton, !searchText.trim() && styles.disabledButton]}
-                  onPress={searchPlace}
-                  disabled={!searchText.trim()}
+                  style={[styles.mapButton, styles.confirmMapButton, !selectedLocation && styles.disabledButton]}
+                  disabled={!selectedLocation}
+                  onPress={pickLocation}
                   accessibilityRole="button"
                 >
-                  <Text style={styles.mapButtonText}>Søg</Text>
+                  <Text style={styles.mapButtonText}>Brug lokation</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.mapButton, styles.closeMapButton]}
+                  onPress={() => setShowMap(false)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.mapButtonText}>Luk</Text>
                 </Pressable>
               </View>
-              {searchError && <Text style={formStyles.error}>{searchError}</Text>}
-            </View>
-
-            <View style={[styles.mapButtons, { bottom: bottom + 12 }]}>
-              <Pressable
-                style={[styles.mapButton, styles.confirmMapButton, !selectedLocation && styles.disabledButton]}
-                disabled={!selectedLocation}
-                onPress={pickLocation}
-                accessibilityRole="button"
-              >
-                <Text style={styles.mapButtonText}>Brug lokation</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.mapButton, styles.closeMapButton]}
-                onPress={() => setShowMap(false)}
-                accessibilityRole="button"
-              >
-                <Text style={styles.mapButtonText}>Luk</Text>
-              </Pressable>
             </View>
           </View>
+        </Modal>
+
+        <View style={[styles.formSection, styles.imagesBorder]}>
+          <Text style={formStyles.label}>Billeder</Text>
+
+          <Pressable
+            style={[formStyles.actionButton, styles.actionButtonWithIcon, styles.imagesBorder]}
+            onPress={pickImages}
+            disabled={isSaving}
+            accessibilityRole="button"
+          >
+            <Image source={require('../assets/icons/addImages.png')} style={styles.actionIcon} accessible={false} />
+            <Text style={[formStyles.actionText, styles.actionTextWithIcon]}>
+              {imageUris.length ? `Skift billeder (${imageUris.length}/${MAX_POSTCARD_IMAGES})` : 'Tilføj billeder'}
+            </Text>
+          </Pressable>
+
+          <View>
+            {imageUris.length > 0 && (
+              <>
+                <PostcardGallery imageUris={imageUris} thumbnailSize={88} />
+                <Text style={styles.imageHint}>Det første billede i listen er coverbilledet.</Text>
+              </>
+            )}
+          </View>
         </View>
-      </Modal>
 
-    
+        <View style={[styles.formSection, styles.textBorder]}>
+          <Text style={formStyles.label}>Hilsen</Text>
+          <TextInput
+            accessibilityLabel="Hilsen"
+            placeholder="Skriv en hilsen fra rejsen"
+            value={note}
+            onChangeText={setNote}
+            editable={!isSaving}
+            maxLength={2000}
+            multiline
+            underlineColorAndroid="transparent"
+            style={[formStyles.input, styles.borderlessInput, styles.note]}
+          />
+        </View>
+      </ScrollView>
 
-
-      <View style={formStyles.field}>
-        <Text style={formStyles.label}>Hilsen</Text>
-        <TextInput
-          accessibilityLabel="Hilsen"
-          placeholder="Skriv en hilsen fra rejsen"
-          value={note}
-          onChangeText={setNote}
-          editable={!isSaving}
-          maxLength={2000}
-          multiline
-          style={[formStyles.input, styles.note]}
-        />
-      </View>
-
-      <Pressable
-        style={formStyles.actionButton}
-        onPress={pickImages}
-        disabled={isSaving}
-        accessibilityRole="button"
-      >
-        <Text style={formStyles.actionText}>
-          {imageUris.length ? `Skift billeder (${imageUris.length}/${MAX_POSTCARD_IMAGES})` : 'Tilføj billeder'}
-        </Text>
-      </Pressable>
-
-      <View>
-        {imageUris.length > 0 && <PostcardGallery imageUris={imageUris} thumbnailSize={88} />}
+      <View style={styles.saveActions}>
         {error !== '' && <Text accessibilityRole="alert" style={formStyles.error}>{error}</Text>}
+        <Pressable
+          style={[styles.saveButton, formStyles.primaryActionButton, { width: width * 0.4, opacity: canSave ? 1 : 0.4 }]}
+          onPress={save}
+          disabled={!canSave}
+          accessibilityRole="button"
+        >
+          <Text style={[formStyles.actionText, styles.saveButtonText]}>{isSaving ? 'Gemmer…' : 'Gem postkort'}</Text>
+        </Pressable>
       </View>
-
-      <Pressable
-        style={[formStyles.actionButton, formStyles.primaryActionButton, { opacity: canSave ? 1 : 0.4 }]}
-        onPress={save}
-        disabled={!canSave}
-        accessibilityRole="button"
-      >
-        <Text style={formStyles.actionText}>{isSaving ? 'Gemmer…' : 'Gem postkort'}</Text>
-      </Pressable>
-
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  form: { 
-    gap: 12 
+  actionButtonWithIcon: {
+    flexDirection: 'row',
+    gap: 8,
   },
+  formSection: {
+    marginHorizontal: 16,
+    padding: 12,
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 14,
+  },
+  textBorder: { borderColor: '#687995' },
+  titleSection: { gap: 2 },
+  borderlessInput: { borderWidth: 0 },
+  locationBorder: { borderColor: '#6898BA' },
+  stepsBorder: { borderColor: '#D6B36A' },
+  imagesBorder: { borderColor: '#AA8FC0' },
+  actionTextWithIcon: {
+    paddingRight: 8,
+  },
+  actionIcon: {
+    width: 20,
+    height: 20,
+  },
+  panel: { flex: 1 },
+  dailyStepsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  imageHint: {
+    marginTop: 8,
+    fontSize: 13,
+    color: '#253352',
+    textAlign: 'center',
+  },
+  form: { padding: 16, gap: 12 },
+  saveActions: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 2, gap: 8 },
+  saveButton: {
+    padding: 16,
+    borderRadius: 50,
+    alignItems: 'center',
+    alignSelf: 'center',
+  },
+  saveButtonText: { fontSize: 16 },
   note: { 
     minHeight: 88, 
     paddingVertical: 10, 

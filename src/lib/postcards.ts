@@ -7,18 +7,22 @@ type PostcardFields = {
   title: string;
   note: string;
   placeName: string;
+  startDate: Date;
+  endDate: Date;
   location?: {
     latitude: number;
     longitude: number;
   };
 };
 
-type PostcardDocument = PostcardFields & {
+type PostcardDocument = Omit<PostcardFields, 'startDate' | 'endDate'> & {
   travelId: string;
   imageUrl: string;
   imagePath: string;
   additionalImageUrls?: string[];
   createdAt: { toDate(): Date };
+  startDate?: { toDate(): Date };
+  endDate?: { toDate(): Date };
 };
 
 export type SavedPostcard = PostcardDocument & { id: string };
@@ -55,6 +59,9 @@ export async function savePostcard(
   if (imageUris.length === 0 || imageUris.length > MAX_POSTCARD_IMAGES) {
     throw new Error('Vælg mellem 1 og 10 billeder.');
   }
+  if (!(fields.endDate >= fields.startDate)) {
+    throw new Error('Slutdatoen skal være samme dag som eller efter startdatoen.');
+  }
 
   const postcard = doc(db, 'postcards', id);
   if (isRetry && (await getDocFromServer(postcard)).exists()) return;
@@ -82,6 +89,8 @@ export function postcardPreview(post: SavedPostcard) {
     note: post.note,
     placeName: post.placeName,
     createdAt: post.createdAt.toDate().toISOString(),
+    startDate: post.startDate?.toDate(),
+    endDate: post.endDate?.toDate(),
     imageUris: [post.imageUrl, ...(post.additionalImageUrls ?? [])],
   };
 }

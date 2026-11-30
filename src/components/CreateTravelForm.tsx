@@ -1,9 +1,9 @@
-import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
 import { useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { reserveTravelId, saveTravel } from '../lib/travels';
 import { formStyles } from '../styles/formStyles';
+import DateRangeFields, { todayDateRange } from './DateRangeFields';
 
 type Props = {
   ownerId: string;
@@ -13,17 +13,11 @@ type Props = {
   onSavingChange: (isSaving: boolean) => void;
 };
 
-function today() {
-  const date = new Date();
-  date.setHours(0, 0, 0, 0);
-  return date;
-}
-
 export default function CreateTravelForm({ ownerId, visible, isSaving, onSaved, onSavingChange }: Props) {
+  const { width } = useWindowDimensions();
   const [travelTitle, setTravelTitle] = useState('');
   const [travelPlace, setTravelPlace] = useState('');
-  const [startDate, setStartDate] = useState(today);
-  const [endDate, setEndDate] = useState(today);
+  const [dateRange, setDateRange] = useState(todayDateRange);
   const [coverImageUri, setCoverImageUri] = useState<string | null>(null);
   const [formError, setFormError] = useState('');
   const pendingTravelId = useRef<string | undefined>(undefined);
@@ -33,7 +27,7 @@ export default function CreateTravelForm({ ownerId, visible, isSaving, onSaved, 
     travelTitle.trim().length > 0 &&
     travelPlace.trim().length > 0 &&
     coverImageUri !== null &&
-    endDate >= startDate;
+    dateRange.endDate >= dateRange.startDate;
 
   async function pickCoverImage() {
     setFormError('');
@@ -60,15 +54,13 @@ export default function CreateTravelForm({ ownerId, visible, isSaving, onSaved, 
       await saveTravel(travelId, ownerId, {
         title: travelTitle.trim(),
         place: travelPlace.trim(),
-        startDate,
-        endDate,
+        ...dateRange,
       }, coverImageUri, isRetry);
 
       pendingTravelId.current = undefined;
       setTravelTitle('');
       setTravelPlace('');
-      setStartDate(today());
-      setEndDate(today());
+      setDateRange(todayDateRange());
       setCoverImageUri(null);
       onSaved();
     } catch {
@@ -106,44 +98,16 @@ export default function CreateTravelForm({ ownerId, visible, isSaving, onSaved, 
         />
       </View>
 
-      <View style={formStyles.field}>
-        <Text style={formStyles.label}>Dato</Text>
-        <View style={styles.dateFields}>
-          <View style={styles.dateField}>
-            <Text>Fra</Text>
-            <DateTimePicker
-              value={startDate}
-              mode="date"
-              display="compact"
-              onChange={(event, date) => {
-                if (event.type !== 'set' || !date || saving.current) return;
-                setStartDate(date);
-                if (date > endDate) setEndDate(date);
-              }}
-            />
-          </View>
-          <View style={styles.dateField}>
-            <Text>Til og med</Text>
-            <DateTimePicker
-              value={endDate}
-              mode="date"
-              display="compact"
-              minimumDate={startDate}
-              onChange={(event, date) => {
-                if (event.type === 'set' && date && !saving.current) setEndDate(date);
-              }}
-            />
-          </View>
-        </View>
-      </View>
+      <DateRangeFields value={dateRange} onChange={setDateRange} disabled={isSaving} />
 
       <Pressable
-        style={formStyles.actionButton}
+        style={[formStyles.actionButton, styles.coverButton]}
         onPress={pickCoverImage}
         disabled={isSaving}
         accessibilityRole="button"
       >
-        <Text style={formStyles.actionText}>
+        <Image source={require('../assets/icons/addImages.png')} style={styles.coverButtonIcon} accessible={false} />
+        <Text style={[formStyles.actionText, styles.coverButtonText]}>
           {coverImageUri ? 'Skift billede' : 'Vælg forsidebillede'}
         </Text>
       </Pressable>
@@ -152,33 +116,33 @@ export default function CreateTravelForm({ ownerId, visible, isSaving, onSaved, 
       {formError !== '' && <Text accessibilityRole="alert" style={formStyles.error}>{formError}</Text>}
 
       <Pressable
-        style={[formStyles.actionButton, formStyles.primaryActionButton, { opacity: canCreateTravel && !isSaving ? 1 : 0.4 }]}
+        style={[
+          formStyles.actionButton,
+          formStyles.primaryActionButton,
+          styles.createButton,
+          { width: width * 0.4, opacity: canCreateTravel && !isSaving ? 1 : 0.4 },
+        ]}
         onPress={createTravel}
         disabled={!canCreateTravel || isSaving}
         accessibilityRole="button"
       >
-        <Text style={formStyles.actionText}>{isSaving ? 'Gemmer…' : 'Opret rejse'}</Text>
+        <Text style={[formStyles.actionText, styles.createButtonText]}>{isSaving ? 'Gemmer…' : 'Opret rejse'}</Text>
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  coverButton: { flexDirection: 'row', gap: 8 },
+  coverButtonIcon: { width: 20, height: 20 },
+  coverButtonText: { paddingRight: 8 },
+  createButton: { padding: 16, borderWidth: 0 },
+  createButtonText: { fontSize: 16 },
   form: {
     padding: 16,
     gap: 12,
     backgroundColor: '#fff',
     borderTopWidth: 1,
     borderColor: '#afb0b2',
-  },
-  dateFields: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 16,
-  },
-  dateField: {
-    alignItems: 'flex-start',
-    gap: 4,
   },
 });

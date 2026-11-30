@@ -65,7 +65,7 @@ service cloud.firestore {
         let post = request.resource.data;
         return post.keys().hasOnly([
           'ownerId', 'travelId', 'title', 'note', 'placeName',
-          'imagePath', 'imageUrl', 'additionalImageUrls', 'createdAt', 'location'
+          'imagePath', 'imageUrl', 'additionalImageUrls', 'createdAt', 'location', 'startDate', 'endDate'
         ])
           && post.ownerId == request.auth.uid
           && post.travelId is string
@@ -75,6 +75,9 @@ service cloud.firestore {
           && post.note is string && post.note.size() <= 2000
           && post.placeName is string && post.placeName.size() > 0
           && post.createdAt is timestamp
+          && ((!('startDate' in post) && !('endDate' in post))
+            || (post.startDate is timestamp && post.endDate is timestamp
+              && post.endDate >= post.startDate))
           && post.imagePath == 'postcard-images/' + request.auth.uid + '/' + post.travelId + '/' + postId + '.jpg'
           && validImageUrl(post.imageUrl)
           && (!('additionalImageUrls' in post) || validAdditionalImages(post.additionalImageUrls))

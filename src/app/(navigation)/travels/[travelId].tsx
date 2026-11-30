@@ -1,6 +1,6 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Animated, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import CreatePostcardForm from '../../../components/CreatePostcardForm';
 import PostCard from '../../../components/PostCard';
 import { TravelCard } from '../../../components/TravelList';
@@ -42,12 +42,13 @@ export default function TravelScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={styles.screen} pointerEvents={formOpen ? 'none' : 'auto'}>
+      <View style={styles.screen}>
         {chosenTravel && (
           <TravelCard travel={chosenTravel} borderRadius={0} height={180} fullImageCaption />
         )}
         {chosenTravel ? (
           <FlatList
+            pointerEvents={formOpen ? 'none' : 'auto'}
             data={posts.filter((post) => post.travelId === chosenTravel.id)}
             keyExtractor={(post) => post.id}
             contentContainerStyle={styles.list}
@@ -70,15 +71,19 @@ export default function TravelScreen() {
             {travelError ? 'Kunne ikke hente rejsen.' : chosenTravel === undefined ? 'Henter rejsen…' : 'Rejsen blev ikke fundet.'}
           </Text>
         )}
-        {formOpen && <View style={styles.backdrop} />}
+        {formOpen && (
+          <Pressable
+            style={styles.backdrop}
+            onPress={() => setShowForm(false)}
+            disabled={isCreatingPostcard}
+            accessibilityRole="button"
+            accessibilityLabel="Luk postkortformular"
+          />
+        )}
       </View>
 
       {formOpen && (
-        <ScrollView
-          style={styles.formPanel}
-          contentContainerStyle={styles.formContent}
-          keyboardShouldPersistTaps="handled"
-        >
+        <View style={styles.formPanel}>
           <CreatePostcardForm
             key={chosenTravel.id}
             ownerId={chosenTravel.ownerId}
@@ -88,7 +93,7 @@ export default function TravelScreen() {
             onSavingChange={setIsCreatingPostcard}
             onSaved={() => setShowForm(false)}
           />
-        </ScrollView>
+        </View>
       )}
 
       {isOwnTravel && (
@@ -122,8 +127,7 @@ const styles = StyleSheet.create({
   list: { gap: 16, paddingTop: 60, paddingBottom: 16 },
   inset: { paddingHorizontal: 16 },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0, 0, 0, 0.4)' },
-  formPanel: { flexGrow: 0, maxHeight: '60%', backgroundColor: '#fff' },
-  formContent: { padding: 16 },
+  formPanel: { height: '60%', backgroundColor: '#fff' },
   formActions: { backgroundColor: '#fff' },
   buttonAddPostcard: {
     padding: 16,
@@ -138,6 +142,7 @@ const styles = StyleSheet.create({
   },
   buttonCancelPostcard: {
     backgroundColor: '#A12636',
+    marginTop: 8,
   },
   buttonAddPostcardText: {
     color: '#fff',
