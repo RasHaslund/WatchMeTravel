@@ -1,3 +1,13 @@
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioPlayer,
+  useAudioPlayerStatus,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from 'expo-audio';
+import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { Pedometer } from 'expo-sensors';
@@ -9,6 +19,7 @@ import { MAX_POSTCARD_IMAGES, reservePostcardId, savePostcard } from '../lib/pos
 import { formStyles } from '../styles/formStyles';
 import DateRangeFields, { todayDateRange } from './DateRangeFields';
 import PostcardGallery from './PostcardGallery';
+
 
 type CreatePostcardFormProps = {
   ownerId: string;
@@ -44,16 +55,31 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
   const [postcardLocation, setPostcardLocation] = useState<LatLng | null>(null);
   const [locationName, setLocationName] = useState('');
 
-  //Searchbar for map
+//Searchbar for map
   const [searchText, setSearchText] = useState('');
   const [searchError, setSearchError] = useState('');
   const mapRef = useRef<MapView>(null);
   const { bottom } = useSafeAreaInsets();
 
-  //Steps per day
+//Steps per day
   const [dailySteps, setDailySteps] = useState<DailyStepCount[]>([]);
   const [isLoadingSteps, setIsLoadingSteps] = useState(false);
   const [stepsError, setStepsError] = useState('');
+  const hasDailySteps = dailySteps.length > 0;
+
+//VoiceRecorder
+  const recorder = useAudioRecorder({
+    ...RecordingPresets.HIGH_QUALITY,
+    directory: 'document',
+  });
+  const { isRecording, durationMillis } = useAudioRecorderState(recorder);
+  const recordingSeconds = Math.floor(durationMillis / 1000);
+  const [audioUri, setAudioUri] = useState<string | null>(null);
+  const audioPlayer = useAudioPlayer(audioUri);
+  const audioStatus = useAudioPlayerStatus(audioPlayer);
+  const hasRecordedAudio = audioUri !== null && !isRecording;
+
+
 
   async function pickImages() {
     try {
@@ -76,6 +102,73 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
   }
 
 
+  async function startRecording() {
+    setError('');
+    try {
+      const { granted } = await requestRecordingPermissionsAsync();
+      if (!granted) {
+        setError('Giv adgang til mikrofonen for at optage lyd.');
+        return;
+      }
+
+      if (audioStatus.playing) audioPlayer.pause();
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+    } catch {
+      setError('Kunne ikke starte optagelsen. Prøv igen.');
+    }
+  }
+
+  async function stopRecording() {
+    setError('');
+    try {
+      await recorder.stop();
+      setAudioUri(recorder.uri);
+      await setAudioModeAsync({ allowsRecording: false });
+    } catch {
+      setError('Kunne ikke afslutte optagelsen. Prøv igen.');
+    }
+  }
+
+  function deleteRecording() {
+    if (!audioUri) return;
+
+    setError('');
+    try {
+      if (audioStatus.playing) audioPlayer.pause();
+      if (Platform.OS === 'web') {
+        if (audioUri.startsWith('blob:')) URL.revokeObjectURL(audioUri);
+      } else {
+        const recording = new File(audioUri);
+        if (recording.exists) recording.delete();
+      }
+      setAudioUri(null);
+    } catch {
+      setError('Kunne ikke slette optagelsen. Prøv igen.');
+    }
+  }
+
+//afspiller lydfil
+  async function togglePlayback() {
+    setError('');
+    try {
+      if (audioStatus.playing) {
+        audioPlayer.pause();
+        return;
+      }
+
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      if (audioStatus.didJustFinish || (audioStatus.duration > 0 && audioStatus.currentTime >= audioStatus.duration)) {
+        await audioPlayer.seekTo(0);
+      }
+      audioPlayer.play();
+    } catch {
+      setError('Kunne ikke afspille lydoptagelsen. Prøv igen.');
+    }
+  }
+
+//Pakker location i en string så det er let at aflæse koordinat
   async function pickLocation() {
     setPostcardLocation(selectedLocation);
     setShowMap(false);
@@ -90,6 +183,7 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
   }
 
 
+//Henter antal steps for hver dag
   async function getSteps() {
     const now = new Date();
     const { startDate, endDate } = dateRange;
@@ -139,6 +233,7 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
     }
   }
 
+//Gemmer postkort
   async function save() {
     if (!canSave || saving.current) return;
 
@@ -168,7 +263,7 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
   }
 
 
-  //Searchbar in map function
+//Searchbar in map function
   async function searchPlace() {
     const query = searchText.trim();
 
@@ -202,7 +297,7 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
   return (
     <View style={styles.panel}>
       <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
-        <View style={[styles.formSection, styles.textBorder, styles.titleSection]}>
+        <View style={[styles.formSection, styles.titleBorder, styles.titleBackground, styles.titleSection]}>
           <Text style={formStyles.label}>Titel</Text>
 
           <TextInput
@@ -213,11 +308,11 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
             editable={!isSaving}
             maxLength={120}
             underlineColorAndroid="transparent"
-            style={[formStyles.input, styles.borderlessInput]}
+            style={[formStyles.input, styles.borderlessInput, styles.titleBackground]}
           />
         </View>
 
-        <View style={[styles.formSection, styles.stepsBorder]}>
+        <View style={[styles.formSection, styles.stepsBorder, styles.stepsBackground]}>
           <DateRangeFields
             style={{ marginHorizontal: 0 }}
             value={dateRange}
@@ -231,18 +326,18 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
 
           <Pressable
             style={[formStyles.actionButton, styles.actionButtonWithIcon, styles.stepsBorder]}
-            onPress={getSteps}
+            onPress={hasDailySteps ? () => setDailySteps([]) : getSteps}
             disabled={isSaving || isLoadingSteps}
             accessibilityRole="button"
           >
             <Image source={require('../assets/icons/steps.png')} style={styles.actionIcon} accessible={false} />
             <Text style={[formStyles.actionText, styles.actionTextWithIcon]}>
-              {isLoadingSteps ? 'Henter skridt…' : 'Hent skridt'}
+              {isLoadingSteps ? 'Henter skridt…' : hasDailySteps ? 'Skjul skridt' : 'Hent skridt'}
             </Text>
           </Pressable>
 
           {stepsError !== '' && <Text accessibilityRole="alert" style={formStyles.error}>{stepsError}</Text>}
-          {dailySteps.length > 0 && (
+          {hasDailySteps && (
             <View style={formStyles.field}>
               <Text style={formStyles.label}>Skridt pr. dag</Text>
               {dailySteps.map(({ date, steps }) => (
@@ -255,7 +350,7 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
           )}
         </View>
 
-        <View style={[styles.formSection, styles.locationBorder]}>
+        <View style={[styles.formSection, styles.locationBorder, styles.locationBackground]}>
           <Text style={formStyles.label}>Sted</Text>
           {postcardLocation && (
             <>
@@ -350,7 +445,7 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
           </View>
         </Modal>
 
-        <View style={[styles.formSection, styles.imagesBorder]}>
+        <View style={[styles.formSection, styles.imagesBorder, styles.imagesBackground]}>
           <Text style={formStyles.label}>Billeder</Text>
 
           <Pressable
@@ -375,7 +470,40 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
           </View>
         </View>
 
-        <View style={[styles.formSection, styles.textBorder]}>
+        <View style={[styles.formSection, styles.recordVoiceBorder, styles.recordVoiceBackground]}>
+          <Text style={formStyles.label}>Lyd</Text>
+          <Pressable
+            style={[formStyles.actionButton, styles.recordVoiceBorder, !hasRecordedAudio && styles.actionButtonWithIcon]}
+            onPress={isRecording ? stopRecording : hasRecordedAudio ? deleteRecording : startRecording}
+            disabled={isSaving}
+            accessibilityRole="button"
+          >
+            {!hasRecordedAudio && (
+              <Image source={require('../assets/icons/recordSound.png')} style={styles.actionIcon} accessible={false} />
+            )}
+            <Text style={[formStyles.actionText, !hasRecordedAudio && styles.actionTextWithIcon]}>
+              {isRecording ? 'Stop optagelse' : hasRecordedAudio ? 'Slet lyd' : 'Optag lyd'}
+            </Text>
+          </Pressable>
+          {isRecording && (
+            <View style={styles.recordingIndicator}>
+              <View style={styles.recordingDot} />
+              <Text style={styles.recordingText}>Optager · {recordingSeconds} sek.</Text>
+            </View>
+          )}
+          {hasRecordedAudio && (
+            <Pressable
+              style={[formStyles.actionButton, styles.recordVoiceBorder]}
+              onPress={togglePlayback}
+              disabled={isSaving}
+              accessibilityRole="button"
+            >
+              <Text style={formStyles.actionText}>{audioStatus.playing ? 'Pause' : 'Afspil lyd'}</Text>
+            </Pressable>
+          )}
+        </View>
+
+        <View style={[styles.formSection, styles.noteBorder, styles.noteBackground]}>
           <Text style={formStyles.label}>Hilsen</Text>
           <TextInput
             accessibilityLabel="Hilsen"
@@ -386,7 +514,7 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
             maxLength={2000}
             multiline
             underlineColorAndroid="transparent"
-            style={[formStyles.input, styles.borderlessInput, styles.note]}
+            style={[formStyles.input, styles.borderlessInput, styles.noteBackground, styles.note]}
           />
         </View>
       </ScrollView>
@@ -418,15 +546,37 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 14,
   },
-  textBorder: { borderColor: '#687995' },
+  titleBorder: { borderColor: '#DB9B79' },
+  titleBackground: { backgroundColor: '#FFE6D7' },
+  locationBorder: { borderColor: '#739CC2' },
+  locationBackground: { backgroundColor: '#DDEFFF' },
+  stepsBorder: { borderColor: '#C2A24D' },
+  stepsBackground: { backgroundColor: '#FFF1BF' },
+  imagesBorder: { borderColor: '#AD8DC6' },
+  imagesBackground: { backgroundColor: '#EEE1FC' },
+  noteBorder: { borderColor: '#CF8EA8' },
+  noteBackground: { backgroundColor: '#FBE0EB' },
   titleSection: { gap: 2 },
   borderlessInput: { borderWidth: 0 },
-  locationBorder: { borderColor: '#6898BA' },
-  stepsBorder: { borderColor: '#D6B36A' },
-  imagesBorder: { borderColor: '#AA8FC0' },
-  actionTextWithIcon: {
-    paddingRight: 8,
+  recordVoiceBorder: { borderColor: '#51b588' },
+  recordVoiceBackground: { backgroundColor: '#E2F5EB' },
+  recordingIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
+  recordingDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#A12636',
+  },
+  recordingText: {
+    color: '#A12636',
+    fontWeight: '600',
+  },
+  actionTextWithIcon: { paddingRight: 8 },
   actionIcon: {
     width: 20,
     height: 20,

@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
   },
   buttonCancelPostcard: {
-    backgroundColor: '#A12636',
+    backgroundColor: '#995d65',
     marginTop: 8,
   },
   buttonAddPostcardText: {
