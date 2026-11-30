@@ -1,6 +1,8 @@
 import { collection, db, doc, getDocFromServer, onSnapshot, query, setDoc, uploadImage, where } from './firebase';
 import { compressTravelImage } from './images';
 
+export const MAX_POSTCARD_IMAGES = 10;
+
 type PostcardFields = {
   title: string;
   note: string;
@@ -15,6 +17,7 @@ type PostcardDocument = PostcardFields & {
   travelId: string;
   imageUrl: string;
   imagePath: string;
+  additionalImageUrls?: string[];
   createdAt: { toDate(): Date };
 };
 
@@ -46,15 +49,31 @@ export async function savePostcard(
   ownerId: string,
   travelId: string,
   fields: PostcardFields,
-  imageUri: string,
+  imageUris: string[],
   isRetry: boolean,
 ) {
+  if (imageUris.length === 0 || imageUris.length > MAX_POSTCARD_IMAGES) {
+    throw new Error('Vælg mellem 1 og 10 billeder.');
+  }
+
   const postcard = doc(db, 'postcards', id);
   if (isRetry && (await getDocFromServer(postcard)).exists()) return;
 
-  const imagePath = `postcard-images/${ownerId}/${travelId}/${id}.jpg`;
-  const imageUrl = await uploadImage(imagePath, await compressTravelImage(imageUri));
-  await setDoc(postcard, { ...fields, ownerId, travelId, imagePath, imageUrl, createdAt: new Date() });
+  const imageFolder = `postcard-images/${ownerId}/${travelId}`;
+  const [firstImage, ...otherImages] = imageUris;
+  const imagePath = `${imageFolder}/${id}.jpg`;
+  const imageUrl = await uploadImage(imagePath, await compressTravelImage(firstImage));
+
+  const additionalImageUrls = [];
+  for (const [index, uri] of otherImages.entries()) {
+    const path = `${imageFolder}/${id}/${index + 2}.jpg`;
+    additionalImageUrls.push(await uploadImage(path, await compressTravelImage(uri)));
+  }
+
+  await setDoc(postcard, {
+    ...fields, ownerId, travelId, imagePath, imageUrl, createdAt: new Date(),
+    ...(additionalImageUrls.length ? { additionalImageUrls } : {}),
+  });
 }
 
 export function postcardPreview(post: SavedPostcard) {
@@ -63,6 +82,6 @@ export function postcardPreview(post: SavedPostcard) {
     note: post.note,
     placeName: post.placeName,
     createdAt: post.createdAt.toDate().toISOString(),
-    image: { uri: post.imageUrl },
+    imageUris: [post.imageUrl, ...(post.additionalImageUrls ?? [])],
   };
 }

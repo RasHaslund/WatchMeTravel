@@ -40,11 +40,32 @@ service cloud.firestore {
     }
 
     match /postcards/{postId} {
+      function validImageUrl(url) {
+        return url is string && url.size() > 0 && url.size() <= 2048;
+      }
+
+      function validImageAt(urls, index) {
+        return urls.size() <= index || validImageUrl(urls[index]);
+      }
+
+      function validAdditionalImages(urls) {
+        return urls is list && urls.size() <= 9
+          && validImageAt(urls, 0)
+          && validImageAt(urls, 1)
+          && validImageAt(urls, 2)
+          && validImageAt(urls, 3)
+          && validImageAt(urls, 4)
+          && validImageAt(urls, 5)
+          && validImageAt(urls, 6)
+          && validImageAt(urls, 7)
+          && validImageAt(urls, 8);
+      }
+
       function validPostcard() {
         let post = request.resource.data;
         return post.keys().hasOnly([
           'ownerId', 'travelId', 'title', 'note', 'placeName',
-          'imagePath', 'imageUrl', 'createdAt', 'location'
+          'imagePath', 'imageUrl', 'additionalImageUrls', 'createdAt', 'location'
         ])
           && post.ownerId == request.auth.uid
           && post.travelId is string
@@ -55,7 +76,8 @@ service cloud.firestore {
           && post.placeName is string && post.placeName.size() > 0
           && post.createdAt is timestamp
           && post.imagePath == 'postcard-images/' + request.auth.uid + '/' + post.travelId + '/' + postId + '.jpg'
-          && post.imageUrl is string && post.imageUrl.size() > 0 && post.imageUrl.size() <= 2048
+          && validImageUrl(post.imageUrl)
+          && (!('additionalImageUrls' in post) || validAdditionalImages(post.additionalImageUrls))
           && (!('location' in post)
           || (post.location is map
             && post.location.keys().hasOnly(['latitude', 'longitude'])

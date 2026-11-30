@@ -29,5 +29,13 @@ service firebase.storage {
         && fileName.matches('[A-Za-z0-9]+[.]jpg')
         && canUpload(uid, 4 * 1024 * 1024);
     }
+
+    match /postcard-images/{uid}/{travelId}/{postId}/{fileName} {
+      allow get: if signedIn();
+      allow create, update: if travelId.matches('[A-Za-z0-9]+')
+        && postId.matches('[A-Za-z0-9]+')
+        && fileName.matches('([2-9]|10)[.]jpg')
+        && canUpload(uid, 4 * 1024 * 1024);
+    }
   }
 }

@@ -1,11 +1,12 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useRef, useState } from 'react';
-import { Image, Keyboard, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, type LatLng } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { reservePostcardId, savePostcard } from '../lib/postcards';
+import { MAX_POSTCARD_IMAGES, reservePostcardId, savePostcard } from '../lib/postcards';
 import { formStyles } from '../styles/formStyles';
 import * as Location from 'expo-location';
+import PostcardGallery from './PostcardGallery';
 
 type CreatePostcardFormProps = {
   ownerId: string;
@@ -22,13 +23,13 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
   //Postcard props states
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
-  const [imageUri, setImageUri] = useState<string>();
+  const [imageUris, setImageUris] = useState<string[]>([]);
 
   //States
   const [error, setError] = useState('');
   const pendingId = useRef<string | undefined>(undefined);
   const saving = useRef(false);
-  const canSave = title.trim().length > 0 && !!imageUri && !isSaving;
+  const canSave = title.trim().length > 0 && imageUris.length > 0 && !isSaving;
 
   //Map
   const [showMap, setShowMap] = useState(false);
@@ -43,15 +44,23 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
   const { bottom } = useSafeAreaInsets();
   
 
-  async function pickImage() {
+  async function pickImages() {
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] });
-      if (!result.canceled) {
-        setImageUri(result.assets[0].uri);
-        setError('');
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        selectionLimit: MAX_POSTCARD_IMAGES,
+      });
+      if (result.canceled) return;
+      if (result.assets.length > MAX_POSTCARD_IMAGES) {
+        setError(`Du kan højst vælge ${MAX_POSTCARD_IMAGES} billeder.`);
+        return;
       }
+
+      setImageUris(result.assets.map((asset) => asset.uri));
+      setError('');
     } catch {
-      setError('Kunne ikke vælge billede. Prøv igen.');
+      setError('Kunne ikke vælge billeder. Prøv igen.');
     }
   }
 
@@ -70,7 +79,7 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
   }
 
   async function save() {
-    if (!imageUri || !title.trim() || saving.current) return;
+    if (!canSave || saving.current) return;
 
     saving.current = true;
     onSavingChange(true);
@@ -85,7 +94,7 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
         note: note.trim(),
         placeName,
         ...(postcardLocation ? { location: postcardLocation } : {}),
-      }, imageUri, isRetry);
+      }, imageUris, isRetry);
 
       onSaved();
     } catch {
@@ -253,15 +262,19 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, isSav
 
       <Pressable
         style={formStyles.actionButton}
-        onPress={pickImage}
+        onPress={pickImages}
         disabled={isSaving}
         accessibilityRole="button"
       >
-        <Text style={formStyles.actionText}>{imageUri ? 'Skift billede' : 'Vælg billede'}</Text>
+        <Text style={formStyles.actionText}>
+          {imageUris.length ? `Skift billeder (${imageUris.length}/${MAX_POSTCARD_IMAGES})` : 'Tilføj billeder'}
+        </Text>
       </Pressable>
 
-      {imageUri && <Image source={{ uri: imageUri }} style={formStyles.imagePreview} />}
-      {error !== '' && <Text accessibilityRole="alert" style={formStyles.error}>{error}</Text>}
+      <View>
+        {imageUris.length > 0 && <PostcardGallery imageUris={imageUris} thumbnailSize={88} />}
+        {error !== '' && <Text accessibilityRole="alert" style={formStyles.error}>{error}</Text>}
+      </View>
 
       <Pressable
         style={[formStyles.actionButton, formStyles.primaryActionButton, { opacity: canSave ? 1 : 0.4 }]}

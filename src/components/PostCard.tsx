@@ -1,50 +1,53 @@
-import { Image, ImageSourcePropType, Text, View, StyleSheet } from 'react-native';
+import { Image, Text, View, StyleSheet } from 'react-native';
+import PostcardGallery from './PostcardGallery';
 
 type PostCardProps = {
   post: {
     title: string;
     note: string;
     createdAt: string;
-    image: ImageSourcePropType;
+    imageUris: string[];
     placeName: string;
   };
+  showGallery?: boolean;
 };
 
-export default function PostCard({ post }: PostCardProps) {
-
+export default function PostCard({ post, showGallery = false }: PostCardProps) {
   const formattedDate = new Date(post.createdAt).toLocaleString('da-DK', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-    });
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 
   return (
-  <View style={styles.preview}>
-    <Image source={post.image} style={styles.image} />
+    <View style={[styles.preview, !showGallery && styles.cover]}>
+      {showGallery
+        ? <PostcardGallery imageUris={post.imageUris} />
+        : <Image source={{ uri: post.imageUris[0] }} style={styles.image} />}
 
-    <Text style={[styles.label, styles.title]} numberOfLines={1}>
-      {post.title}
-    </Text>
+      <Text style={[styles.label, styles.title]} numberOfLines={1}>
+        {post.title}
+      </Text>
 
-    <View style={[styles.label, styles.details]}>
-      <Text style={styles.detailText}>{formattedDate}</Text>
-      <Text style={styles.detailText}>{post.placeName}</Text>
+      <View style={[styles.label, styles.details]}>
+        <Text style={styles.detailText}>{formattedDate}</Text>
+        <Text style={styles.detailText}>{post.placeName}</Text>
+      </View>
     </View>
-  </View>
-);
+  );
 }
-
-
 
 const styles = StyleSheet.create({
   preview: {
     position: 'relative',
     width: '100%',
-    height: 120,
     borderRadius: 12,
     overflow: 'hidden',
+  },
+  cover: {
+    height: 120,
   },
   image: {
     width: '100%',

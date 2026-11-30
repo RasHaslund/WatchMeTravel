@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text } from 'react-native';
 import PostCard from '../../../components/PostCard';
 import { postcardPreview, watchPostcard, type SavedPostcard } from '../../../lib/postcards';
 
@@ -17,7 +17,7 @@ export default function PostCard_Screen() {
   const post = savedPost?.id === postId && savedPost ? postcardPreview(savedPost) : undefined;
 
   return (
-    <View style={{ flex: 1, padding: 24, gap: 12 }}>
+    <ScrollView contentContainerStyle={{ padding: 24, gap: 12 }}>
       <Pressable
         accessibilityRole="button"
         onPress={() => router.back()}
@@ -28,12 +28,12 @@ export default function PostCard_Screen() {
 
       {post ? (
         <>
-          <PostCard post={post} />
+          <PostCard post={post} showGallery />
           <Text>{post.note}</Text>
         </>
       ) : (
         <Text>{failed ? 'Kunne ikke hente postkortet.' : savedPost === undefined ? 'Henter postkort…' : 'Postkortet blev ikke fundet.'}</Text>
       )}
-    </View>
+    </ScrollView>
   );
 }
