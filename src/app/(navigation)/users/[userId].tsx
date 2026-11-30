@@ -21,13 +21,7 @@ export default function UserTravelsScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: top }]}>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.canGoBack() ? router.back() : router.replace('/')}
-        style={styles.back}
-      >
-        <Text style={styles.backText}>‹ Tilbage</Text>
-      </Pressable>
+      
       <View style={styles.profile}>
         <ProfileAvatar name={displayName} avatarUrl={selectedProfile?.avatarUrl} />
         <Text style={styles.name}>{displayName}</Text>
@@ -41,6 +35,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   back: { alignSelf: 'flex-start', padding: 16 },
   backText: { color: '#2563EB' },
-  profile: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 60 },
   name: { color: '#253352', fontSize: 18, fontWeight: '600' },
 });

@@ -1,19 +1,26 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useRef, useState } from 'react';
-import { Button, Image, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { reservePostcardId, savePostcard } from '../lib/postcards';
 import { formStyles } from '../styles/formStyles';
 
-type Props = { ownerId: string; travelId: string; placeName: string; onSaved: () => void };
+type Props = {
+  ownerId: string;
+  travelId: string;
+  placeName: string;
+  isSaving: boolean;
+  onSavingChange: (isSaving: boolean) => void;
+  onSaved: () => void;
+};
 
-export default function CreatePostcardForm({ ownerId, travelId, placeName, onSaved }: Props) {
+export default function CreatePostcardForm({ ownerId, travelId, placeName, isSaving, onSavingChange, onSaved }: Props) {
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
   const [imageUri, setImageUri] = useState<string>();
   const [error, setError] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
   const pendingId = useRef<string | undefined>(undefined);
   const saving = useRef(false);
+  const canSave = title.trim().length > 0 && !!imageUri && !isSaving;
 
   async function pickImage() {
     try {
@@ -31,7 +38,7 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, onSav
     if (!imageUri || !title.trim() || saving.current) return;
 
     saving.current = true;
-    setIsSaving(true);
+    onSavingChange(true);
     setError('');
     try {
       const isRetry = pendingId.current !== undefined;
@@ -43,40 +50,60 @@ export default function CreatePostcardForm({ ownerId, travelId, placeName, onSav
       setError('Kunne ikke gemme postkortet. Dine felter er bevaret. Prøv igen.');
     } finally {
       saving.current = false;
-      setIsSaving(false);
+      onSavingChange(false);
     }
   }
 
   return (
     <View style={styles.form}>
-      <TextInput
-        accessibilityLabel="Postkortets titel"
-        placeholder="Titel"
-        value={title}
-        onChangeText={setTitle}
-        editable={!isSaving}
-        maxLength={120}
-        style={formStyles.input}
-      />
-      <TextInput
-        accessibilityLabel="Hilsen"
-        placeholder="Hilsen"
-        value={note}
-        onChangeText={setNote}
-        editable={!isSaving}
-        maxLength={2000}
-        multiline
-        style={formStyles.input}
-      />
-      <Button title={imageUri ? 'Skift billede' : 'Vælg billede'} onPress={pickImage} disabled={isSaving} />
-      {imageUri && <Image source={{ uri: imageUri }} style={styles.preview} />}
+      <View style={formStyles.field}>
+        <Text style={formStyles.label}>Titel</Text>
+        <TextInput
+          accessibilityLabel="Postkortets titel"
+          placeholder="Fx Solnedgang på Ko Samui"
+          value={title}
+          onChangeText={setTitle}
+          editable={!isSaving}
+          maxLength={120}
+          style={formStyles.input}
+        />
+      </View>
+      <View style={formStyles.field}>
+        <Text style={formStyles.label}>Hilsen</Text>
+        <TextInput
+          accessibilityLabel="Hilsen"
+          placeholder="Skriv en hilsen fra rejsen"
+          value={note}
+          onChangeText={setNote}
+          editable={!isSaving}
+          maxLength={2000}
+          multiline
+          style={[formStyles.input, styles.note]}
+        />
+      </View>
+      <Pressable
+        style={formStyles.actionButton}
+        onPress={pickImage}
+        disabled={isSaving}
+        accessibilityRole="button"
+      >
+        <Text style={formStyles.actionText}>{imageUri ? 'Skift billede' : 'Vælg billede'}</Text>
+      </Pressable>
+      {imageUri && <Image source={{ uri: imageUri }} style={formStyles.imagePreview} />}
       {error !== '' && <Text accessibilityRole="alert" style={formStyles.error}>{error}</Text>}
-      <Button title={isSaving ? 'Gemmer…' : 'Gem postkort'} onPress={save} disabled={!title.trim() || !imageUri || isSaving} />
+      <Pressable
+        style={[formStyles.actionButton, formStyles.primaryActionButton, { opacity: canSave ? 1 : 0.4 }]}
+        onPress={save}
+        disabled={!canSave}
+        accessibilityRole="button"
+      >
+        <Text style={formStyles.actionText}>{isSaving ? 'Gemmer…' : 'Gem postkort'}</Text>
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   form: { gap: 12 },
-  preview: { width: '100%', height: 120, borderRadius: 8 },
+  note: { minHeight: 88, paddingVertical: 10, textAlignVertical: 'top' },
 });

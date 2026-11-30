@@ -17,6 +17,8 @@ import { useSessionUser } from '../lib/session';
 const logo = require('../assets/images/WatchMeTravelLogo.png');
 const bottomImage = require('../assets/images/LoginScreen.png');
 
+
+
 export default function LoginScreen() {
   const user = useSessionUser();
   const [showCreateAccount, setShowCreateAccount] = useState(false);

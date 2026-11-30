@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ProfileAvatar from '../../components/ProfileAvatar';
 import { watchProfiles, type Profile } from '../../lib/profiles';
@@ -21,10 +21,19 @@ export default function ExploreScreen() {
   ), []);
 
   return (
+    <View style={{ flex: 1 }}>
+    <View style={{ backgroundColor: 'rgba(197, 193, 193, 0.2)'}}>
+      <Text style={{ textAlign: 'center', marginTop: top + 16, marginBottom: 8, color: '#253352', fontSize: 16 }}>
+        Udforsk andre brugere
+      </Text>
+      <Text style={{ textAlign: 'center', marginBottom: 5, color: '#7f8287', fontSize: 12 }}>
+        Klik på en bruger for at se deres rejser.
+      </Text>
+    </View>
     <FlatList
       data={profiles.filter((profile) => profile.uid !== currentUser?.uid)}
       keyExtractor={(profile) => profile.uid}
-      contentContainerStyle={[styles.list, { paddingTop: top + 16 }]}
+      contentContainerStyle={[styles.list, { paddingTop: 15 }]}
       ListEmptyComponent={<Text>{status}</Text>}
       renderItem={({ item }) => (
         <Link href={{ pathname: '/users/[userId]', params: { userId: item.uid } }} asChild>
@@ -35,11 +44,12 @@ export default function ExploreScreen() {
         </Link>
       )}
     />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   list: { paddingHorizontal: 24 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  name: { color: '#253352', fontSize: 16 },
+  name: { fontSize: 20, fontWeight: '700', color: '#253352'},
 });

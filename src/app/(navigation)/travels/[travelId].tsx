@@ -1,80 +1,147 @@
-import { Link, useLocalSearchParams, useRouter } from 'expo-router';
+import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Button, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Animated, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import CreatePostcardForm from '../../../components/CreatePostcardForm';
 import PostCard from '../../../components/PostCard';
+import { TravelCard } from '../../../components/TravelList';
 import { postcardPreview, watchPostcards, type SavedPostcard } from '../../../lib/postcards';
 import { useSessionUser } from '../../../lib/session';
 import { watchTravel, type TravelPreview } from '../../../lib/travels';
 
 export default function TravelScreen() {
   const { travelId } = useLocalSearchParams<{ travelId: string }>();
-  const router = useRouter();
-  const { top } = useSafeAreaInsets();
   const user = useSessionUser();
-  const [travel, setTravel] = useState<TravelPreview | null>();
+  const [chosenTravel, setChosenTravel] = useState<TravelPreview | null>();
   const [posts, setPosts] = useState<SavedPostcard[]>([]);
   const [travelError, setTravelError] = useState(false);
   const [postsError, setPostsError] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [buttonScale] = useState(() => new Animated.Value(1));
+  const { width } = useWindowDimensions();
+  const [isCreatingPostcard, setIsCreatingPostcard] = useState(false);
+
+  const isOwnTravel = chosenTravel && chosenTravel.ownerId === user?.uid;
+  const formOpen = isOwnTravel && showForm;
 
   useEffect(() => {
     if (!travelId) return;
-    const stopTravel = watchTravel(travelId, setTravel, () => setTravelError(true));
+    const stopTravel = watchTravel(travelId, setChosenTravel, () => setTravelError(true));
     const stopPosts = watchPostcards(travelId, setPosts, () => setPostsError(true));
     return () => {
       stopTravel();
       stopPosts();
     };
   }, [travelId]);
+  function animateButtonScale(toValue: number, duration: number) {
+    Animated.timing(buttonScale, {
+      toValue,
+      duration,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }
 
   return (
-    <View style={{ flex: 1, paddingTop: top }}>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.canGoBack() ? router.back() : router.replace('/')}
-        style={{ alignSelf: 'flex-start', padding: 16 }}
-      >
-        <Text style={{ color: '#2563EB' }}>‹ Tilbage</Text>
-      </Pressable>
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={styles.screen} pointerEvents={formOpen ? 'none' : 'auto'}>
+        {chosenTravel && (
+          <TravelCard travel={chosenTravel} borderRadius={0} height={180} fullImageCaption />
+        )}
+        {chosenTravel ? (
+          <FlatList
+            data={posts.filter((post) => post.travelId === chosenTravel.id)}
+            keyExtractor={(post) => post.id}
+            contentContainerStyle={styles.list}
+            keyboardShouldPersistTaps="handled"
+            ListEmptyComponent={
+              <Text style={[styles.inset, { textAlign: 'center', color: 'gray' }]}>
+                {postsError ? 'Kunne ikke hente postkortene.' : 'Der er endnu ingen postkort.'}
+              </Text>
+            }
+            renderItem={({ item }) => (
+              <Link href={{ pathname: '/postcards/[postId]', params: { postId: item.id } }} asChild>
+                <Pressable accessibilityLabel={item.title} style={styles.inset}>
+                  <PostCard post={postcardPreview(item)} />
+                </Pressable>
+              </Link>
+            )}
+          />
+        ) : (
+          <Text style={[styles.list, styles.inset, { textAlign: 'center' }]}>
+            {travelError ? 'Kunne ikke hente rejsen.' : chosenTravel === undefined ? 'Henter rejsen…' : 'Rejsen blev ikke fundet.'}
+          </Text>
+        )}
+        {formOpen && <View style={styles.backdrop} />}
+      </View>
 
-      {travel ? (
-        <FlatList
-          data={posts.filter((post) => post.travelId === travel.id)}
-          keyExtractor={(post) => post.id}
-          contentContainerStyle={styles.list}
+      {formOpen && (
+        <ScrollView
+          style={styles.formPanel}
+          contentContainerStyle={styles.formContent}
           keyboardShouldPersistTaps="handled"
-          ListHeaderComponent={
-            <View style={{ gap: 12 }}>
-              <Text accessibilityRole="header" style={styles.title}>{travel.title}</Text>
-              <Text>{travel.place}</Text>
-              {user?.uid === travel.ownerId && (
-                showForm
-                  ? <CreatePostcardForm key={travel.id} ownerId={travel.ownerId} travelId={travel.id} placeName={travel.place} onSaved={() => setShowForm(false)} />
-                  : <Button title="Nyt postkort" onPress={() => setShowForm(true)} />
-              )}
-            </View>
-          }
-          ListEmptyComponent={<Text>{postsError ? 'Kunne ikke hente postkortene.' : 'Der er endnu ingen postkort.'}</Text>}
-          renderItem={({ item }) => (
-            <Link href={{ pathname: '/postcards/[postId]', params: { postId: item.id } }} asChild>
-              <Pressable accessibilityLabel={item.title}>
-                <PostCard post={postcardPreview(item)} />
-              </Pressable>
-            </Link>
-          )}
-        />
-      ) : (
-        <Text style={styles.list}>
-          {travelError ? 'Kunne ikke hente rejsen.' : travel === undefined ? 'Henter rejsen…' : 'Rejsen blev ikke fundet.'}
-        </Text>
+        >
+          <CreatePostcardForm
+            key={chosenTravel.id}
+            ownerId={chosenTravel.ownerId}
+            travelId={chosenTravel.id}
+            placeName={chosenTravel.place}
+            isSaving={isCreatingPostcard}
+            onSavingChange={setIsCreatingPostcard}
+            onSaved={() => setShowForm(false)}
+          />
+        </ScrollView>
       )}
-    </View>
+
+      {isOwnTravel && (
+        <View style={showForm && styles.formActions}>
+          <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.buttonAddPostcard,
+                showForm && styles.buttonCancelPostcard,
+                { width: width * 0.4, opacity: pressed ? 0.7 : 1 },
+              ]}
+              onPressIn={() => animateButtonScale(0.94, 90)}
+              onPressOut={() => animateButtonScale(1, 140)}
+              onPress={() => setShowForm((wasOpen) => !wasOpen)}
+              disabled={isCreatingPostcard}
+              accessibilityRole="button"
+            >
+              <Text style={styles.buttonAddPostcardText}>
+                {showForm ? 'Annuller' : '+ Tilføj postkort'}
+              </Text>
+            </Pressable>
+          </Animated.View>
+        </View>
+      )}
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { padding: 16, gap: 16 },
-  title: { color: '#253352', fontSize: 24, fontWeight: '700' },
+  screen: { flex: 1 },
+  list: { gap: 16, paddingTop: 60, paddingBottom: 16 },
+  inset: { paddingHorizontal: 16 },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0, 0, 0, 0.4)' },
+  formPanel: { flexGrow: 0, maxHeight: '60%', backgroundColor: '#fff' },
+  formContent: { padding: 16 },
+  formActions: { backgroundColor: '#fff' },
+  buttonAddPostcard: {
+    padding: 16,
+    backgroundColor: '#6d907c',
+    borderRadius: 50,
+    alignItems: 'center',
+    alignSelf: 'center',
+    margin: 16,
+    shadowColor: '#262e41',
+    shadowOpacity: 0.45,
+    shadowRadius: 20,
+  },
+  buttonCancelPostcard: {
+    backgroundColor: '#A12636',
+  },
+  buttonAddPostcardText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
 });

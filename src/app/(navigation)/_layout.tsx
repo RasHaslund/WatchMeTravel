@@ -11,7 +11,7 @@ const tabs = [
     icon: require('../../assets/icons/Explore.png'),
   },
   {
-    href: '/my-travels',
+    href: '/My_travels',
     title: 'Mine rejser',
     icon: require('../../assets/icons/MyTravels.png'),
   },
@@ -24,16 +24,24 @@ export default function NavigationLayout() {
 
   const screen = useWindowDimensions();
   const pathname = usePathname();
-  const [indicator] = useState(() => new Animated.Value(pathname === '/my-travels' ? 1 : 0));
+  const isMyTravels = pathname === '/My_travels';
+  const isTabRoute = isMyTravels || pathname === '/' || pathname.startsWith('/users/');
+  const [lastTabWasMyTravels, setLastTabWasMyTravels] = useState(isMyTravels);
+  // En rejse og dens postkort beholder fanen, som brugeren kom fra.
+  if (isTabRoute && lastTabWasMyTravels !== isMyTravels) {
+    setLastTabWasMyTravels(isMyTravels);
+  }
+
+  const activeTab = lastTabWasMyTravels ? '/My_travels' : '/';
+  const [indicator] = useState(() => new Animated.Value(activeTab === '/My_travels' ? 1 : 0));
 
   useEffect(() => {
-
     Animated.timing(indicator, {
-      toValue: pathname === '/my-travels' ? 1 : 0,
+      toValue: activeTab === '/My_travels' ? 1 : 0,
       duration: 180,
       useNativeDriver: false,
     }).start();
-  }, [pathname, indicator]);
+  }, [activeTab, indicator]);
 
   const indicatorLeft = indicator.interpolate({
     inputRange: [0, 1],
@@ -44,16 +52,20 @@ export default function NavigationLayout() {
     <View style={{ flex: 1 }}>
       <Stack
         screenOptions={{
-          headerShown: false,
+          headerShown: true,
+          headerTitle: '',
+          headerBackTitle: activeTab === '/My_travels' ? 'Mine rejser' : 'Udforsk',
+          headerBackButtonDisplayMode: 'default',
+          headerTransparent: true
         }}
       >
         <Stack.Screen
           name="index"
-          options={{ title: 'Udforsk', animation: 'none' }}
+          options={{ title: 'Udforsk', animation: 'none', headerBackVisible: false }}
         />
         <Stack.Screen
-          name="my-travels"
-          options={{ title: 'Mine rejser', animation: 'none' }}
+          name="My_travels"
+          options={{ title: 'Mine rejser', animation: 'none', headerBackVisible: false }}
         />
       </Stack>
 
@@ -98,11 +110,11 @@ export default function NavigationLayout() {
                 style={{ 
                   width: 30, 
                   height: 30, 
-                  tintColor: pathname === tab.href ? '#2563EB' : '#111', 
+                  tintColor: activeTab === tab.href ? '#2563EB' : '#111',
                 }}
                 resizeMode="contain"
               />
-              <Text style={{ color: pathname === tab.href ? '#2563EB' : '#111' }}>{tab.title}</Text>
+              <Text style={{ color: activeTab === tab.href ? '#2563EB' : '#111' }}>{tab.title}</Text>
             </Pressable>
           </Link>
         ))}

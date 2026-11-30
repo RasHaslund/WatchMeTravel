@@ -12,5 +12,40 @@ export const formStyles = StyleSheet.create({
     color: '#18243C',
     fontSize: 16,
   },
+  field: {
+    gap: 4,
+    marginHorizontal: 16,
+  },
+  label: {
+    color: '#253352',
+    fontWeight: '600',
+    textAlign: 'left',
+  },
+  actionButton: {
+    padding: 16,
+    borderColor: '#b6c7ef',
+    borderWidth: 2,
+    borderRadius: 50,
+    alignItems: 'center',
+    alignSelf: 'center',
+    shadowColor: '#262e41',
+    shadowOpacity: 0.75,
+    shadowRadius: 20,
+  },
+  primaryActionButton: {
+    backgroundColor: '#6d907c',
+    borderColor: '#6d907c',
+  },
+  actionText: {
+    color: '#253352',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  imagePreview: {
+    width: '80%',
+    height: 120,
+    alignSelf: 'center',
+    borderRadius: 8,
+  },
   error: { color: '#A51D2A' },
 });

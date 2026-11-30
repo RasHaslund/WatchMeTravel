@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Text, TextInput, View } from 'react-native';
+import { Button, Text, TextInput, View, Pressable } from 'react-native';
 import { auth, signInWithEmailAndPassword } from '../lib/firebase';
 import { formStyles } from '../styles/formStyles';
 
@@ -8,6 +8,19 @@ export default function LoginForm() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isSigningIn, setIsSigningIn] = useState(false);
+
+
+  async function devSignIn() {
+  const testEmail = 'rasmus@palmstrand.dk';
+  const testPassword = '123456';
+
+  setEmail(testEmail);
+  setPassword(testPassword);
+
+  await signInWithEmailAndPassword(auth, testEmail, testPassword);
+}
+
+  
 
   async function handleLogin() {
     setIsSigningIn(true);
@@ -53,6 +66,11 @@ export default function LoginForm() {
         onPress={handleLogin}
         disabled={!email.trim() || !password || isSigningIn}
       />
+      {__DEV__ && (
+        <Pressable onPress={devSignIn}>
+          <Text>Rasmus</Text>
+        </Pressable>
+      )}
     </View>
   );
 }

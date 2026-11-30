@@ -7,7 +7,7 @@ type ProfileAvatarProps = {
   size?: number; 
 };
 
-export default function ProfileAvatar({ name, avatarUrl, size = 44 }: ProfileAvatarProps) {
+export default function ProfileAvatar({ name, avatarUrl, size = 50 }: ProfileAvatarProps) {
   const [failedImage, setFailedImage] = useState<string>();
   const initials = name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join('').toUpperCase();
 
