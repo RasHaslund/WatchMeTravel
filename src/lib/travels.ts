@@ -1,4 +1,4 @@
-import { collection, db, doc, getDocFromServer, onSnapshot, query, setDoc, updateDoc, uploadImage, where } from './firebase';
+import { collection, db, doc, getCountFromServer, getDocFromServer, getDocs, onSnapshot, query, setDoc, updateDoc, uploadImage, where } from './firebase';
 import { compressTravelImage } from './images';
 
 type TravelFields = {
@@ -18,15 +18,39 @@ type TravelDocument = Omit<TravelFields, 'startDate' | 'endDate'> & {
 };
 
 export type TravelPreview = TravelDocument & { id: string };
+export type TravelCounts = { travels: number; postcards: number };
+
+function travelsByOwner(ownerId: string) {
+  return query(collection(db, 'travels'), where('ownerId', '==', ownerId));
+}
 
 export function watchTravels(ownerId: string, onTravels: (travels: TravelPreview[]) => void, onError: () => void) {
-  return onSnapshot(query(collection(db, 'travels'), where('ownerId', '==', ownerId)), (snapshot) => {
+  return onSnapshot(travelsByOwner(ownerId), (snapshot) => {
     const travels = snapshot.docs.map((document) => ({
       ...(document.data() as TravelDocument),
       id: document.id,
     }));
     onTravels(travels.filter((travel) => !travel.deleted));
   }, onError);
+}
+
+export async function getTravelAndPostcardCounts(ownerId: string): Promise<TravelCounts> {
+  const snapshot = await getDocs(travelsByOwner(ownerId));
+  const travelIds = snapshot.docs.filter((travel) => !travel.get('deleted')).map((travel) => travel.id);
+  const postcardCounts = [];
+
+  // Firestore understøtter op til 30 rejse-ID'er i en enkelt in-forespørgsel.
+  for (let start = 0; start < travelIds.length; start += 30) {
+    const travelBatch = travelIds.slice(start, start + 30);
+    const postcards = query(collection(db, 'postcards'), where('travelId', 'in', travelBatch));
+    postcardCounts.push(getCountFromServer(postcards));
+  }
+
+  const counts = await Promise.all(postcardCounts);
+  return {
+    travels: travelIds.length,
+    postcards: counts.reduce((total, count) => total + count.data().count, 0),
+  };
 }
 
 export function watchTravel(id: string, onTravel: (travel: TravelPreview | null) => void, onError: () => void) {

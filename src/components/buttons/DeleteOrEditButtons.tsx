@@ -6,7 +6,7 @@ type Props = {
   onDelete?: () => void;
 };
 
-export default function CardActionButtons({ itemName, onEdit, onDelete }: Props) {
+export default function DeleteOrEditButtons({ itemName, onEdit, onDelete }: Props) {
   return (
     <View style={styles.actions} pointerEvents="box-none">
       <Pressable
@@ -16,7 +16,7 @@ export default function CardActionButtons({ itemName, onEdit, onDelete }: Props)
         onPress={onEdit}
         disabled={!onEdit}
       >
-        <Image source={require('../assets/icons/edit.png')} style={styles.actionIcon} accessible={false} />
+        <Image source={require('../../assets/icons/edit.png')} style={styles.actionIcon} accessible={false} />
       </Pressable>
       <Pressable
         style={[styles.actionButton, styles.deleteButton]}
@@ -25,7 +25,7 @@ export default function CardActionButtons({ itemName, onEdit, onDelete }: Props)
         onPress={onDelete}
         disabled={!onDelete}
       >
-        <Image source={require('../assets/icons/delete.png')} style={styles.actionIcon} accessible={false} />
+        <Image source={require('../../assets/icons/delete.png')} style={styles.actionIcon} accessible={false} />
       </Pressable>
     </View>
   );

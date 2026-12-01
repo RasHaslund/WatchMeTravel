@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import FollowButton from '../../../components/buttons/FollowButton';
 import CreatePostcardForm from '../../../components/Forms/CreatePostcardForm';
 import PostcardMap from '../../../components/map/PostcardMap';
 import Postcard from '../../../components/postcard/Postcard';
@@ -69,7 +70,13 @@ export default function TravelScreen() {
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.screen}>
         {chosenTravel && (
-          <TravelCard travel={chosenTravel} borderRadius={0} height={180} fullImageCaption />
+          <TravelCard
+            travel={chosenTravel}
+            borderRadius={0}
+            height={180}
+            fullImageCaption
+            captionAction={user && !isOwnTravel ? <FollowButton /> : undefined}
+          />
         )}
         {showMap && (
           <View style={[styles.travelMap, styles.travelMapShadow]}>

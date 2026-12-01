@@ -1,14 +1,16 @@
+import type { ReactNode } from 'react';
 import { ImageBackground, StyleSheet, Text, View } from 'react-native';
 import type { TravelPreview } from '../../lib/travels';
 
 export function TravelCard({
-  travel, borderRadius = 16, height = 150, fullImageCaption = false, hasActions = false,
+  travel, borderRadius = 16, height = 150, fullImageCaption = false, hasActions = false, captionAction,
 }: {
   travel: TravelPreview,
   borderRadius?: number;
   height?: number;
   fullImageCaption?: boolean;
   hasActions?: boolean;
+  captionAction?: ReactNode;
 }) {
 
   const imageUrl = /^https?:\/\//i.test(travel.coverImageUrl) ? travel.coverImageUrl : undefined;
@@ -20,7 +22,10 @@ export function TravelCard({
       resizeMode="cover"
     >
       <View style={[styles.caption, fullImageCaption && styles.fullImageCaption, hasActions && styles.captionWithActions]}>
-        <Text style={styles.title}>{travel.title}</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>{travel.title}</Text>
+          {captionAction}
+        </View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Text style={[styles.place, hasActions && styles.placeWithActions]}>{travel.place}</Text>
           <Text style={styles.dates}>
@@ -54,7 +59,8 @@ const styles = StyleSheet.create({
   captionWithActions: { paddingRight: 54 },
   placeWithActions: { flexShrink: 1, marginRight: 8 },
 
-  title: { color: '#FFFFFF', fontSize: 24, fontWeight: '700' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  title: { flexShrink: 1, color: '#FFFFFF', fontSize: 24, fontWeight: '700' },
   place: { color: '#e7e0c1', fontSize: 15, marginTop: 2 },
   dates: { color: '#76b986', fontSize: 14, marginTop: 4 },
 });

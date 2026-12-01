@@ -11,7 +11,7 @@ export {
   signOut,
   type User,
 } from 'firebase/auth';
-export { collection, deleteDoc, deleteField, doc, getDocFromServer, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
+export { collection, deleteDoc, deleteField, doc, getCountFromServer, getDocFromServer, getDocs, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
 
 // web app's Firebase configuration
 const firebaseConfig = {

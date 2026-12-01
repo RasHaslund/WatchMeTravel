@@ -1,6 +1,6 @@
 import { Link, type Href } from 'expo-router';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import CardActionButtons from './DeleteOrEditActionButtons';
+import DeleteOrEditButtons from './buttons/DeleteOrEditButtons';
 import PostcardGallery from './createPostcard/postcardImages/PostcardGallery';
 
 type PostCardProps = {
@@ -60,7 +60,7 @@ export default function PostCard({ post, showGallery = false, href, onEdit, onDe
           </Pressable>
         </Link>
       ) : card}
-      {onEdit && <CardActionButtons itemName="postkort" onEdit={onEdit} onDelete={onDelete} />}
+      {onEdit && <DeleteOrEditButtons itemName="postkort" onEdit={onEdit} onDelete={onDelete} />}
     </View>
   );
 }

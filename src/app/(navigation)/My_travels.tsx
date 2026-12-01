@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import NotificationButton from '../../components/buttons/NotificationButton';
 import TravelList from '../../components/travel/TravelList';
 import { confirmCardAction } from '../../lib/confirmCardAction';
 import { confirmLogout } from '../../lib/logout';
@@ -95,7 +96,7 @@ export default function MyTravelsScreen() {
   return (
     <View style={[styles.container, {backgroundColor: 'rgba(220, 222, 224, 0.2)'}]}>
       <View style={[styles.logoutRow, { paddingTop: top + 8 }, { justifyContent: 'space-between', alignItems: 'center', gap: 12, backgroundColor: 'rgba(197, 193, 193, 0.2)'}]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={styles.profileRow}>
           <Pressable
             accessibilityRole="button"
             onPress={confirmChangeAvatar}
@@ -104,16 +105,19 @@ export default function MyTravelsScreen() {
           >
             <ProfileAvatar size={AVATAR_SIZE} name={profile?.displayName ?? 'Ukendt'} avatarUrl={profile?.avatarUrl} />
           </Pressable>
-          <Text style={styles.profileName}>{profile?.displayName ?? 'Ukendt'}</Text>
+          <Text style={styles.profileName} numberOfLines={1}>{profile?.displayName ?? 'Ukendt'}</Text>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          onPress={confirmLogout}
-          disabled={isSavingTravel || isUpdatingAvatar}
-          style={styles.logoutButton}
-        >
-          <Text style={styles.logoutText}>Log ud</Text>
-        </Pressable>
+        <View style={styles.headerActions}>
+          <NotificationButton />
+          <Pressable
+            accessibilityRole="button"
+            onPress={confirmLogout}
+            disabled={isSavingTravel || isUpdatingAvatar}
+            style={styles.logoutButton}
+          >
+            <Text style={styles.logoutText}>Log ud</Text>
+          </Pressable>
+        </View>
       </View>
 
       {avatarStatus && <Text accessibilityRole="alert" style={styles.error}>{avatarStatus}</Text>}
@@ -237,6 +241,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 8,
   },
+  profileRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   logoutButton: {
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -255,6 +261,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   profileName: {
+    flexShrink: 1,
     color: '#253352',
     fontSize: 18,
     fontWeight: '700',

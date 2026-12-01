@@ -2,7 +2,7 @@ import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { watchTravels, type TravelPreview } from '../../lib/travels';
-import CardActionButtons from '../DeleteOrEditActionButtons';
+import DeleteOrEditButtons from '../buttons/DeleteOrEditButtons';
 import { TravelCard } from './TravelCard';
 
 type TravelListProps = {
@@ -41,7 +41,7 @@ export default function TravelList({ ownerId, emptyText, onEdit, onDelete }: Tra
             </Pressable>
           </Link>
           {hasActions && (
-            <CardActionButtons
+            <DeleteOrEditButtons
               itemName="rejse"
               onEdit={onEdit ? () => onEdit(item) : undefined}
               onDelete={onDelete ? () => onDelete(item) : undefined}

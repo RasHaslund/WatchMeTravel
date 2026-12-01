@@ -2,7 +2,9 @@ import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import FollowButton from '../../components/buttons/FollowButton';
 import ProfileAvatar from '../../components/ProfileAvatar';
+import TravelStats from '../../components/user/TravelStats';
 import { watchProfiles, type Profile } from '../../lib/profiles';
 import { useSessionUser } from '../../lib/session';
 
@@ -35,21 +37,35 @@ export default function ExploreScreen() {
       keyExtractor={(profile) => profile.uid}
       contentContainerStyle={[styles.list, { paddingTop: 15 }]}
       ListEmptyComponent={<Text>{status}</Text>}
-      renderItem={({ item }) => (
-        <Link href={{ pathname: '/users/[userId]', params: { userId: item.uid } }} asChild>
-          <Pressable accessibilityLabel={item.displayName} style={styles.row}>
-            <ProfileAvatar name={item.displayName} avatarUrl={item.avatarUrl} />
-            <Text style={styles.name}>{item.displayName}</Text>
-          </Pressable>
-        </Link>
-      )}
+      renderItem={({ item }) => <ProfileRow profile={item} />}
     />
+    </View>
+  );
+}
+
+function ProfileRow({ profile }: { profile: Profile }) {
+  return (
+    <View style={styles.row}>
+      <Link href={{ pathname: '/users/[userId]', params: { userId: profile.uid } }} asChild>
+        <Pressable style={styles.profileLink}>
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <ProfileAvatar name={profile.displayName} avatarUrl={profile.avatarUrl} />
+          </View>
+          <View style={styles.profileInfo}>
+            <Text style={styles.name}>{profile.displayName}</Text>
+            <TravelStats ownerId={profile.uid} />
+          </View>
+        </Pressable>
+      </Link>
+      <FollowButton />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   list: { paddingHorizontal: 24 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  name: { fontSize: 20, fontWeight: '700', color: '#253352'},
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  profileLink: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  profileInfo: { flexShrink: 1, gap: 2 },
+  name: { fontSize: 20, fontWeight: '700', color: '#253352' },
 });
