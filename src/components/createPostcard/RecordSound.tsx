@@ -67,7 +67,7 @@ export default function RecordSound({ audioUri, onAudioChange, disabled }: Props
       if (audioStatus.playing) audioPlayer.pause();
       if (Platform.OS === 'web') {
         if (audioUri.startsWith('blob:')) URL.revokeObjectURL(audioUri);
-      } else {
+      } else if (audioUri.startsWith('file:')) {
         const recording = new File(audioUri);
         if (recording.exists) recording.delete();
       }

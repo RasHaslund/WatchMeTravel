@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ProfileAvatar from '../../../components/ProfileAvatar';
-import TravelList from '../../../components/TravelList';
+import TravelList from '../../../components/travel/TravelList';
 import { watchProfile, type Profile } from '../../../lib/profiles';
 
 export default function UserTravelsScreen() {

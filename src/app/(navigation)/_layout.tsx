@@ -67,6 +67,18 @@ export default function NavigationLayout() {
           name="My_travels"
           options={{ title: 'Mine rejser', animation: 'none', headerBackVisible: false }}
         />
+        <Stack.Screen
+          name="postcards/[postcardId]"
+          options={{
+            title: 'Postkort',
+            headerBackVisible: true,
+            headerBackTitle: 'Rejser',
+            headerTitle: 'Postkort',
+            headerTransparent: false,
+            headerStyle: { backgroundColor: '#FAF6EE' },
+            headerShadowVisible: false,
+          }}
+        />
       </Stack>
 
       <View

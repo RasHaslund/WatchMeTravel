@@ -1,4 +1,6 @@
-import { Image, Text, View, StyleSheet } from 'react-native';
+import { Link, type Href } from 'expo-router';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import CardActionButtons from './DeleteOrEditActionButtons';
 import PostcardGallery from './createPostcard/postcardImages/PostcardGallery';
 
 type PostCardProps = {
@@ -10,11 +12,15 @@ type PostCardProps = {
     endDate?: Date;
     imageUris: string[];
     placeName: string;
+    placeLabel?: string;
   };
   showGallery?: boolean;
+  href?: Href;
+  onEdit?: () => void;
+  onDelete?: () => void;
 };
 
-export default function PostCard({ post, showGallery = false }: PostCardProps) {
+export default function PostCard({ post, showGallery = false, href, onEdit, onDelete }: PostCardProps) {
   let formattedDate = new Date(post.createdAt).toLocaleString('da-DK', {
     day: 'numeric',
     month: 'long',
@@ -28,20 +34,33 @@ export default function PostCard({ post, showGallery = false }: PostCardProps) {
     formattedDate = start === end ? start : `${start} – ${end}`;
   }
 
-  return (
+  const card = (
     <View style={[styles.preview, !showGallery && styles.cover]}>
       {showGallery
         ? <PostcardGallery imageUris={post.imageUris} />
         : <Image source={{ uri: post.imageUris[0] }} style={styles.image} />}
 
-      <Text style={[styles.label, styles.title]} numberOfLines={1}>
+      <Text style={[styles.label, styles.title, onEdit && styles.labelWithActions]} numberOfLines={1}>
         {post.title}
       </Text>
 
-      <View style={[styles.label, styles.details]}>
+      <View style={[styles.label, styles.details, onEdit && styles.labelWithActions]}>
         <Text style={styles.detailText}>{formattedDate}</Text>
-        <Text style={styles.detailText}>{post.placeName}</Text>
+        <Text style={styles.detailText}>{post.placeLabel || post.placeName}</Text>
       </View>
+    </View>
+  );
+
+  return (
+    <View>
+      {href ? (
+        <Link href={href} asChild>
+          <Pressable accessibilityLabel={post.title}>
+            {card}
+          </Pressable>
+        </Link>
+      ) : card}
+      {onEdit && <CardActionButtons itemName="postkort" onEdit={onEdit} onDelete={onDelete} />}
     </View>
   );
 }
@@ -64,7 +83,7 @@ const styles = StyleSheet.create({
   label: {
     position: 'absolute',
     left: 12,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    backgroundColor: 'rgba(15, 14, 14, 0.55)',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -78,6 +97,9 @@ const styles = StyleSheet.create({
   },
   details: {
     bottom: 12,
+  },
+  labelWithActions: {
+    maxWidth: '74%',
   },
   detailText: {
     color: 'white',

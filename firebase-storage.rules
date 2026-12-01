@@ -23,6 +23,14 @@ service firebase.storage {
       allow create, update: if fileName.matches('[A-Za-z0-9]+[.]jpg') && canUpload(uid, 4 * 1024 * 1024);
     }
 
+    match /travel-covers/{uid}/{travelId}/{fileName} {
+      allow get: if signedIn();
+      allow create: if resource == null
+        && travelId.matches('[A-Za-z0-9]+')
+        && fileName.matches('[A-Za-z0-9]+[.]jpg')
+        && canUpload(uid, 4 * 1024 * 1024);
+    }
+
     match /postcard-images/{uid}/{travelId}/{fileName} {
       allow get: if signedIn();
       allow create, update: if travelId.matches('[A-Za-z0-9]+')
@@ -36,6 +44,39 @@ service firebase.storage {
         && postId.matches('[A-Za-z0-9]+')
         && fileName.matches('([2-9]|10)[.]jpg')
         && canUpload(uid, 4 * 1024 * 1024);
+    }
+
+    function canUploadAudio(uid, fileName) {
+      return signedIn()
+        && request.auth.uid == uid
+        && ((fileName == 'audio.m4a' && request.resource.contentType == 'audio/mp4')
+          || (fileName == 'audio.webm' && request.resource.contentType == 'audio/webm'))
+        && request.resource.size > 0
+        && request.resource.size <= 8 * 1024 * 1024;
+    }
+
+    match /postcard-images/{uid}/{travelId}/{postId}/{revision}/{fileName} {
+      allow get: if signedIn();
+      allow create: if resource == null && travelId.matches('[A-Za-z0-9]+')
+        && postId.matches('[A-Za-z0-9]+')
+        && revision.matches('[A-Za-z0-9]+')
+        && fileName.matches('([1-9]|10)[.]jpg')
+        && canUpload(uid, 4 * 1024 * 1024);
+    }
+
+    match /postcard-audio/{uid}/{travelId}/{postId}/{fileName} {
+      allow get: if signedIn();
+      allow create, update: if travelId.matches('[A-Za-z0-9]+')
+        && postId.matches('[A-Za-z0-9]+')
+        && canUploadAudio(uid, fileName);
+    }
+
+    match /postcard-audio/{uid}/{travelId}/{postId}/{revision}/{fileName} {
+      allow get: if signedIn();
+      allow create: if resource == null && travelId.matches('[A-Za-z0-9]+')
+        && postId.matches('[A-Za-z0-9]+')
+        && revision.matches('[A-Za-z0-9]+')
+        && canUploadAudio(uid, fileName);
     }
   }
 }

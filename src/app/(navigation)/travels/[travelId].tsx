@@ -1,28 +1,39 @@
-import { Link, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import CreatePostcardForm from '../../../components/Forms/CreatePostcardForm';
-import PostCard from '../../../components/PostCard';
-import { TravelCard } from '../../../components/TravelList';
-import { postcardPreview, watchPostcards, type SavedPostcard } from '../../../lib/postcards';
+import PostcardMap from '../../../components/map/PostcardMap';
+import Postcard from '../../../components/postcard/Postcard';
+import { TravelCard } from '../../../components/travel/TravelCard';
+import { confirmCardAction } from '../../../lib/confirmCardAction';
+import { deletePostcard, postcardPreview, watchPostcards, type SavedPostcard } from '../../../lib/postcards';
 import { useSessionUser } from '../../../lib/session';
 import { watchTravel, type TravelPreview } from '../../../lib/travels';
 import { formStyles } from '../../../styles/formStyles';
 
 export default function TravelScreen() {
   const { travelId } = useLocalSearchParams<{ travelId: string }>();
+  const router = useRouter();
   const user = useSessionUser();
   const [chosenTravel, setChosenTravel] = useState<TravelPreview | null>();
   const [posts, setPosts] = useState<SavedPostcard[]>([]);
   const [travelError, setTravelError] = useState(false);
   const [postsError, setPostsError] = useState(false);
-  const [showForm, setShowForm] = useState(false);
+  const [postcardForm, setPostcardForm] = useState<'create' | SavedPostcard | null>(null);
   const [buttonScale] = useState(() => new Animated.Value(1));
   const { width } = useWindowDimensions();
-  const [isCreatingPostcard, setIsCreatingPostcard] = useState(false);
+  const [isSavingPostcard, setIsSavingPostcard] = useState(false);
+  const deletingPostcard = useRef(false);
+  const [postActionError, setPostActionError] = useState('');
 
   const isOwnTravel = chosenTravel && chosenTravel.ownerId === user?.uid;
+  const showForm = postcardForm !== null;
+  const postToEdit = postcardForm === 'create' ? undefined : postcardForm ?? undefined;
   const formOpen = isOwnTravel && showForm;
+  const travelPosts = posts.filter((post) => post.travelId === chosenTravel?.id);
+  const mapPoints = travelPosts.flatMap(({ id, location, title }) =>
+    location ? [{ id, coordinate: location, title }] : []);
+  const showMap = Platform.OS !== 'web' && mapPoints.length > 0;
 
   useEffect(() => {
     if (!travelId) return;
@@ -41,16 +52,49 @@ export default function TravelScreen() {
     }).start();
   }
 
+  async function removePostcard(id: string) {
+    if (deletingPostcard.current) return;
+    deletingPostcard.current = true;
+    setPostActionError('');
+    try {
+      await deletePostcard(id);
+    } catch {
+      setPostActionError('Kunne ikke slette postkortet. Prøv igen.');
+    } finally {
+      deletingPostcard.current = false;
+    }
+  }
+
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.screen}>
         {chosenTravel && (
           <TravelCard travel={chosenTravel} borderRadius={0} height={180} fullImageCaption />
         )}
+        {showMap && (
+          <View style={[styles.travelMap, styles.travelMapShadow]}>
+            <PostcardMap
+              points={mapPoints}
+              title="Postkortenes lokationer"
+              previewStyle={styles.travelMap}
+              showOpenLabel={false}
+              onPointPress={(postcardId) => router.push({
+                pathname: '/postcards/[postcardId]',
+                params: { postcardId },
+              })}
+            />
+          </View>
+        )}
+        {chosenTravel && (
+          <Text style={[styles.postcardsHeading, {paddingBottom: 10, paddingTop: 10}]} accessibilityRole="header">Postkort</Text>
+        )}
+        {postActionError !== '' && (
+          <Text style={[styles.inset, formStyles.error]} accessibilityRole="alert">{postActionError}</Text>
+        )}
         {chosenTravel ? (
           <FlatList
             pointerEvents={formOpen ? 'none' : 'auto'}
-            data={posts.filter((post) => post.travelId === chosenTravel.id)}
+            data={travelPosts}
             keyExtractor={(post) => post.id}
             contentContainerStyle={styles.list}
             keyboardShouldPersistTaps="handled"
@@ -60,23 +104,30 @@ export default function TravelScreen() {
               </Text>
             }
             renderItem={({ item }) => (
-              <Link href={{ pathname: '/postcards/[postId]', params: { postId: item.id } }} asChild>
-                <Pressable accessibilityLabel={item.title} style={styles.inset}>
-                  <PostCard post={postcardPreview(item)} />
-                </Pressable>
-              </Link>
+              <View style={styles.inset}>
+                <Postcard
+                  post={postcardPreview(item)}
+                  href={{ pathname: '/postcards/[postcardId]', params: { postcardId: item.id } }}
+                  onEdit={isOwnTravel ? () => confirmCardAction(
+                    'Vil du redigere dette postkort?', 'Redigér', () => setPostcardForm(item),
+                  ) : undefined}
+                  onDelete={isOwnTravel ? () => confirmCardAction(
+                    'Ønsker du at slette dette postkort?', 'Slet', () => void removePostcard(item.id),
+                  ) : undefined}
+                />
+              </View>
             )}
           />
         ) : (
-          <Text style={[styles.list, styles.inset, { textAlign: 'center' }]}>
+          <Text style={[styles.inset, styles.travelStatus]}>
             {travelError ? 'Kunne ikke hente rejsen.' : chosenTravel === undefined ? 'Henter rejsen…' : 'Rejsen blev ikke fundet.'}
           </Text>
         )}
         {formOpen && (
           <Pressable
             style={styles.backdrop}
-            onPress={() => setShowForm(false)}
-            disabled={isCreatingPostcard}
+            onPress={() => setPostcardForm(null)}
+            disabled={isSavingPostcard}
             accessibilityRole="button"
             accessibilityLabel="Luk postkortformular"
           />
@@ -86,13 +137,14 @@ export default function TravelScreen() {
       {formOpen && (
         <View style={styles.formPanel}>
           <CreatePostcardForm
-            key={chosenTravel.id}
+            key={postToEdit?.id ?? chosenTravel.id}
             ownerId={chosenTravel.ownerId}
             travelId={chosenTravel.id}
             placeName={chosenTravel.place}
-            isSaving={isCreatingPostcard}
-            onSavingChange={setIsCreatingPostcard}
-            onSaved={() => setShowForm(false)}
+            postToEdit={postToEdit}
+            isSaving={isSavingPostcard}
+            onSavingChange={setIsSavingPostcard}
+            onSaved={() => setPostcardForm(null)}
           />
         </View>
       )}
@@ -109,8 +161,8 @@ export default function TravelScreen() {
               ]}
               onPressIn={() => animateButtonScale(0.94, 90)}
               onPressOut={() => animateButtonScale(1, 140)}
-              onPress={() => setShowForm((wasOpen) => !wasOpen)}
-              disabled={isCreatingPostcard}
+              onPress={() => setPostcardForm(showForm ? null : 'create')}
+              disabled={isSavingPostcard}
               accessibilityRole="button"
             >
               {!showForm && (
@@ -133,7 +185,17 @@ export default function TravelScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  list: { gap: 16, paddingTop: 60, paddingBottom: 16 },
+  travelMap: {
+    width: '100%',
+    height: 90,
+    borderRadius: 0,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+  },
+  travelMapShadow: { boxShadow: '0 6px 10px -4px rgba(38, 46, 65, 0.35)' },
+  list: { gap: 16, paddingTop: 12, paddingBottom: 16 },
+  postcardsHeading: { marginTop: 12, textAlign: 'center', fontWeight: '600', fontSize: 18, color: '#666' },
+  travelStatus: { paddingTop: 60, textAlign: 'center' },
   inset: { paddingHorizontal: 16 },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0, 0, 0, 0.4)' },
   formPanel: { height: '60%', backgroundColor: '#fff' },

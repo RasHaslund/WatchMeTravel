@@ -5,32 +5,51 @@ import MapView, { Marker, type LatLng } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formStyles } from '../../styles/formStyles';
 
+export type PostcardLocation = {
+  coordinate: LatLng;
+  placeLabel: string;
+};
+
 type Props = {
-  value: LatLng | null;
-  onChange: (value: LatLng | null) => void;
+  value: PostcardLocation | null;
+  onChange: (value: PostcardLocation) => void;
   disabled: boolean;
 };
 
 export default function PostcardLocationField({ value, onChange, disabled }: Props) {
   const [showMap, setShowMap] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState<LatLng | null>(null);
-  const [locationName, setLocationName] = useState('');
+  const [isResolving, setIsResolving] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [searchError, setSearchError] = useState('');
   const mapRef = useRef<MapView>(null);
+  const locationLookup = useRef(0);
   const { bottom } = useSafeAreaInsets();
 
-  async function pickLocation() {
-    onChange(selectedLocation);
+  function closeMap() {
+    locationLookup.current += 1;
+    setIsResolving(false);
     setShowMap(false);
+  }
 
-    if (!selectedLocation) return;
+  async function pickLocation() {
+    if (!selectedLocation || isResolving) return;
 
-    const [address] = await Location.reverseGeocodeAsync(selectedLocation);
-    const city = address?.city ?? address?.subregion;
-    const placeLabel = [city, address?.country].filter(Boolean).join(', ');
+    const coordinate = selectedLocation;
+    const lookup = ++locationLookup.current;
+    setIsResolving(true);
+    let placeLabel = '';
+    try {
+      const [address] = await Location.reverseGeocodeAsync(coordinate);
+      const city = address?.city?.trim() || address?.subregion?.trim();
+      placeLabel = [city, address?.country?.trim()].filter(Boolean).join(', ').slice(0, 200).trim();
+    } catch {
+      // Koordinaterne kan stadig bruges, hvis stednavnet ikke kan findes.
+    }
 
-    setLocationName(placeLabel);
+    if (lookup !== locationLookup.current) return;
+    onChange({ coordinate, placeLabel });
+    closeMap();
   }
 
   async function searchPlace() {
@@ -70,10 +89,10 @@ export default function PostcardLocationField({ value, onChange, disabled }: Pro
         {value && (
           <>
             <Text style={[{textAlign: 'center'}, {fontWeight: 300, fontSize: 10, color: 'gray'}]}>
-              {value.latitude.toFixed(5)}, {value.longitude.toFixed(5)}
+              {value.coordinate.latitude.toFixed(5)}, {value.coordinate.longitude.toFixed(5)}
             </Text>
             <Text style={[{textAlign: 'center'}, {fontWeight: 600, fontSize: 15, color: 'green'}]}>
-              {locationName}
+              {value.placeLabel}
             </Text>
           </>
         )}
@@ -81,7 +100,7 @@ export default function PostcardLocationField({ value, onChange, disabled }: Pro
         <Pressable
           style={[formStyles.actionButton, formStyles.actionButtonWithIcon, styles.locationBorder]}
           onPress={() => {
-            setSelectedLocation(value);
+            setSelectedLocation(value?.coordinate ?? null);
             setShowMap(true);
           }}
           disabled={disabled}
@@ -98,7 +117,7 @@ export default function PostcardLocationField({ value, onChange, disabled }: Pro
         visible={showMap}
         animationType="slide"
         transparent
-        onRequestClose={() => setShowMap(false)}
+        onRequestClose={closeMap}
       >
         <View style={styles.mapModalContainer}>
           <View style={styles.mapModal}>
@@ -111,7 +130,7 @@ export default function PostcardLocationField({ value, onChange, disabled }: Pro
                 latitudeDelta: 100,
                 longitudeDelta: 100,
               }}
-              onPress={(event) => setSelectedLocation(event.nativeEvent.coordinate)}
+              onPress={isResolving ? undefined : (event) => setSelectedLocation(event.nativeEvent.coordinate)}
             >
               {selectedLocation && <Marker coordinate={selectedLocation} />}
             </MapView>
@@ -124,13 +143,14 @@ export default function PostcardLocationField({ value, onChange, disabled }: Pro
                   placeholder="Fx Ko Samui, Thailand"
                   value={searchText}
                   onChangeText={setSearchText}
+                    editable={!isResolving}
                   returnKeyType="search"
                   onSubmitEditing={searchPlace}
                 />
                 <Pressable
-                  style={[styles.mapSearchButton, !searchText.trim() && styles.disabledButton]}
+                    style={[styles.mapSearchButton, (!searchText.trim() || isResolving) && styles.disabledButton]}
                   onPress={searchPlace}
-                  disabled={!searchText.trim()}
+                    disabled={!searchText.trim() || isResolving}
                   accessibilityRole="button"
                 >
                   <Text style={styles.mapButtonText}>Søg</Text>
@@ -141,16 +161,16 @@ export default function PostcardLocationField({ value, onChange, disabled }: Pro
 
             <View style={[styles.mapButtons, { bottom: bottom + 12 }]}>
               <Pressable
-                style={[styles.mapButton, styles.confirmMapButton, !selectedLocation && styles.disabledButton]}
-                disabled={!selectedLocation}
+                style={[styles.mapButton, styles.confirmMapButton, (!selectedLocation || isResolving) && styles.disabledButton]}
+                disabled={!selectedLocation || isResolving}
                 onPress={pickLocation}
                 accessibilityRole="button"
               >
-                <Text style={styles.mapButtonText}>Brug lokation</Text>
+                <Text style={styles.mapButtonText}>{isResolving ? 'Finder stednavn…' : 'Brug lokation'}</Text>
               </Pressable>
               <Pressable
                 style={[styles.mapButton, styles.closeMapButton]}
-                onPress={() => setShowMap(false)}
+                onPress={closeMap}
                 accessibilityRole="button"
               >
                 <Text style={styles.mapButtonText}>Luk</Text>

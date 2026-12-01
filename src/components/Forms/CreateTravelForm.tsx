@@ -1,67 +1,76 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { reserveTravelId, saveTravel } from '../../lib/travels';
+import { reserveTravelId, saveTravel, updateTravel, type TravelPreview } from '../../lib/travels';
 import { formStyles } from '../../styles/formStyles';
 import DateRangeFields, { todayDateRange } from '../DateRangeFields';
 
 type Props = {
   ownerId: string;
+  travelToEdit?: TravelPreview;
   visible: boolean;
   isSaving: boolean;
   onSaved: () => void;
   onSavingChange: (isSaving: boolean) => void;
 };
 
-export default function CreateTravelForm({ ownerId, visible, isSaving, onSaved, onSavingChange }: Props) {
+export default function CreateTravelForm({ ownerId, travelToEdit, visible, isSaving, onSaved, onSavingChange }: Props) {
   const { width } = useWindowDimensions();
-  const [travelTitle, setTravelTitle] = useState('');
-  const [travelPlace, setTravelPlace] = useState('');
-  const [dateRange, setDateRange] = useState(todayDateRange);
-  const [coverImageUri, setCoverImageUri] = useState<string | null>(null);
+  const [travelTitle, setTravelTitle] = useState(travelToEdit?.title ?? '');
+  const [travelPlace, setTravelPlace] = useState(travelToEdit?.place ?? '');
+  const [dateRange, setDateRange] = useState(() => travelToEdit ? {
+    startDate: travelToEdit.startDate.toDate(),
+    endDate: travelToEdit.endDate.toDate(),
+  } : todayDateRange());
+  const [newCoverUri, setNewCoverUri] = useState<string | null>(null);
+  const coverImageUri = newCoverUri ?? travelToEdit?.coverImageUrl;
   const [formError, setFormError] = useState('');
   const pendingTravelId = useRef<string | undefined>(undefined);
   const saving = useRef(false);
 
-  const canCreateTravel =
+  const canSaveTravel =
     travelTitle.trim().length > 0 &&
     travelPlace.trim().length > 0 &&
-    coverImageUri !== null &&
+    Boolean(coverImageUri) &&
     dateRange.endDate >= dateRange.startDate;
 
   async function pickCoverImage() {
     setFormError('');
     try {
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] });
-      if (!result.canceled) setCoverImageUri(result.assets[0].uri);
+      if (!result.canceled) setNewCoverUri(result.assets[0].uri);
     } catch {
       setFormError('Kunne ikke vælge et billede. Prøv igen.');
     }
   }
 
-  async function createTravel() {
-    if (!canCreateTravel || !coverImageUri || saving.current) return;
+  async function save() {
+    if (!canSaveTravel || !coverImageUri || saving.current) return;
 
     saving.current = true;
     onSavingChange(true);
     setFormError('');
 
     try {
-      const isRetry = pendingTravelId.current !== undefined;
-      const travelId = pendingTravelId.current ?? reserveTravelId();
-      pendingTravelId.current = travelId;
-
-      await saveTravel(travelId, ownerId, {
+      const fields = {
         title: travelTitle.trim(),
         place: travelPlace.trim(),
         ...dateRange,
-      }, coverImageUri, isRetry);
+      };
+      if (travelToEdit) {
+        await updateTravel(travelToEdit, fields, newCoverUri);
+      } else {
+        const isRetry = pendingTravelId.current !== undefined;
+        const travelId = pendingTravelId.current ?? reserveTravelId();
+        pendingTravelId.current = travelId;
+        await saveTravel(travelId, ownerId, fields, coverImageUri, isRetry);
+      }
 
       pendingTravelId.current = undefined;
       setTravelTitle('');
       setTravelPlace('');
       setDateRange(todayDateRange());
-      setCoverImageUri(null);
+      setNewCoverUri(null);
       onSaved();
     } catch {
       setFormError('Kunne ikke gemme rejsen. Dine felter er bevaret. Prøv igen.');
@@ -121,10 +130,10 @@ export default function CreateTravelForm({ ownerId, visible, isSaving, onSaved, 
           formStyles.actionButtonWithIcon,
           formStyles.primaryActionButton,
           styles.createButton,
-          { width: width * 0.4, opacity: canCreateTravel && !isSaving ? 1 : 0.4 },
+          { width: width * 0.4, opacity: canSaveTravel && !isSaving ? 1 : 0.4 },
         ]}
-        onPress={createTravel}
-        disabled={!canCreateTravel || isSaving}
+        onPress={save}
+        disabled={!canSaveTravel || isSaving}
         accessibilityRole="button"
       >
         {!isSaving && (
@@ -134,7 +143,9 @@ export default function CreateTravelForm({ ownerId, visible, isSaving, onSaved, 
             accessible={false}
           />
         )}
-        <Text style={[formStyles.actionText, styles.createButtonText]}>{isSaving ? 'Gemmer…' : 'Opret rejse'}</Text>
+        <Text style={[formStyles.actionText, styles.createButtonText]}>
+          {isSaving ? 'Gemmer…' : travelToEdit ? 'Gem ændringer' : 'Opret rejse'}
+        </Text>
       </Pressable>
     </View>
   );
@@ -146,7 +157,7 @@ const styles = StyleSheet.create({
   coverButtonText: { paddingRight: 8 },
   createButton: { padding: 16, paddingHorizontal: 8, borderWidth: 0 },
   createButtonIcon: { tintColor: '#fff' },
-  createButtonText: { fontSize: 16, flexShrink: 1 },
+  createButtonText: { color: '#fff', fontSize: 16, flexShrink: 1 },
   form: {
     padding: 16,
     gap: 12,

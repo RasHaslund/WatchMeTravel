@@ -4,19 +4,42 @@ service cloud.firestore {
     match /travels/{travelId} {
       allow read: if request.auth != null;
 
+      function validTravel(travel) {
+        return travel.title is string && travel.title.size() > 0
+          && travel.place is string && travel.place.size() > 0
+          && travel.startDate is timestamp
+          && travel.endDate is timestamp
+          && travel.endDate >= travel.startDate
+          && travel.coverImageUrl is string && travel.coverImageUrl.size() > 0;
+      }
+
+      function validNewCoverPath(path) {
+        let parts = path.split('/');
+        return parts.size() == 4
+          && parts[3].matches('[A-Za-z0-9]+[.]jpg')
+          && path == 'travel-covers/' + request.auth.uid + '/' + travelId + '/' + parts[3];
+      }
+
+      function validTravelUpdate() {
+        let travel = request.resource.data;
+        let changed = travel.diff(resource.data).affectedKeys();
+        return (changed.hasOnly(['deleted']) && travel.get('deleted', false) == true)
+          || (changed.hasOnly(['title', 'place', 'startDate', 'endDate', 'coverImagePath', 'coverImageUrl'])
+            && validTravel(travel)
+            && (!changed.hasAny(['coverImagePath', 'coverImageUrl'])
+              || (travel.coverImagePath is string && validNewCoverPath(travel.coverImagePath))));
+      }
+
       allow create: if request.auth != null
         && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.title is string
-        && request.resource.data.title.size() > 0
-        && request.resource.data.place is string
-        && request.resource.data.place.size() > 0
-        && request.resource.data.startDate is timestamp
-        && request.resource.data.endDate is timestamp
-        && request.resource.data.endDate >= request.resource.data.startDate
-        && request.resource.data.coverImageUrl is string
-        && request.resource.data.coverImageUrl.size() > 0
+        && request.resource.data.get('deleted', false) == false
+        && validTravel(request.resource.data)
         && (!('coverImagePath' in request.resource.data)
           || request.resource.data.coverImagePath == 'travel-covers/' + request.auth.uid + '/' + travelId + '.jpg');
+      allow update: if request.auth != null
+        && resource.data.ownerId == request.auth.uid
+        && resource.data.get('deleted', false) == false
+        && validTravelUpdate();
     }
 
     match /users/{uid} {
@@ -44,43 +67,92 @@ service cloud.firestore {
         return url is string && url.size() > 0 && url.size() <= 2048;
       }
 
-      function validImageAt(urls, index) {
-        return urls.size() <= index || validImageUrl(urls[index]);
+      function validImageList(urls) {
+        let joined = urls.join('\n');
+        // Hvert link må have op til 2048 tegn. RE2 tillader højst 1000 pr. gentagelse.
+        let url = '[^\n]{1,1000}[^\n]{0,1000}[^\n]{0,48}';
+        return joined.split('\n') == urls
+          && joined.matches(url + '(\n' + url + ')*');
       }
 
       function validAdditionalImages(urls) {
         return urls is list && urls.size() <= 9
-          && validImageAt(urls, 0)
-          && validImageAt(urls, 1)
-          && validImageAt(urls, 2)
-          && validImageAt(urls, 3)
-          && validImageAt(urls, 4)
-          && validImageAt(urls, 5)
-          && validImageAt(urls, 6)
-          && validImageAt(urls, 7)
-          && validImageAt(urls, 8);
+          && (urls.size() == 0 || validImageList(urls));
+      }
+
+      function validStep(day) {
+        return day is map
+          && day.keys().hasOnly(['date', 'steps'])
+          && day.date is string
+          && day.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && day.steps is int
+          && day.steps >= 0;
+      }
+
+      function validStepAt(days, index) {
+        return days.size() <= index || validStep(days[index]);
+      }
+
+      function validDailySteps(days) {
+        return days is list && days.size() <= 8
+          && validStepAt(days, 0) && validStepAt(days, 1) && validStepAt(days, 2)
+          && validStepAt(days, 3) && validStepAt(days, 4) && validStepAt(days, 5)
+          && validStepAt(days, 6) && validStepAt(days, 7);
+      }
+
+      function validRevisionPath(path, folder, fileName) {
+        let parts = path.split('/');
+        return parts.size() == 6
+          && parts[4].matches('[A-Za-z0-9]+')
+          && path == folder + '/' + parts[4] + '/' + fileName;
+      }
+
+      function validCoverPath(post) {
+        let folder = 'postcard-images/' + request.auth.uid + '/' + post.travelId + '/' + postId;
+        return post.imagePath is string
+          && (post.imagePath == folder + '.jpg' || validRevisionPath(post.imagePath, folder, '1.jpg'));
+      }
+
+      function validPostcardAudio(post) {
+        let folder = 'postcard-audio/' + request.auth.uid + '/' + post.travelId + '/' + postId;
+        return (!('audioPath' in post) && !('audioUrl' in post))
+          || (post.audioPath is string
+            && (post.audioPath == folder + '/audio.m4a' || post.audioPath == folder + '/audio.webm'
+              || validRevisionPath(post.audioPath, folder, 'audio.m4a')
+              || validRevisionPath(post.audioPath, folder, 'audio.webm'))
+            && post.audioUrl is string && post.audioUrl.size() > 0 && post.audioUrl.size() <= 2048);
+      }
+
+      function ownsActiveTravel(travelId) {
+        let travel = get(/databases/$(database)/documents/travels/$(travelId)).data;
+        return travel.ownerId == request.auth.uid && travel.get('deleted', false) == false;
       }
 
       function validPostcard() {
         let post = request.resource.data;
         return post.keys().hasOnly([
           'ownerId', 'travelId', 'title', 'note', 'placeName',
-          'imagePath', 'imageUrl', 'additionalImageUrls', 'createdAt', 'location', 'startDate', 'endDate'
+          'imagePath', 'imageUrl', 'additionalImageUrls', 'createdAt', 'location', 'startDate', 'endDate',
+          'audioPath', 'audioUrl', 'dailySteps', 'placeLabel'
         ])
           && post.ownerId == request.auth.uid
           && post.travelId is string
           && post.travelId.matches('[A-Za-z0-9]+')
-          && get(/databases/$(database)/documents/travels/$(post.travelId)).data.ownerId == request.auth.uid
+          && ownsActiveTravel(post.travelId)
           && post.title is string && post.title.size() > 0 && post.title.size() <= 120
           && post.note is string && post.note.size() <= 2000
           && post.placeName is string && post.placeName.size() > 0
+          && (!('placeLabel' in post) || ('location' in post
+            && post.placeLabel is string && post.placeLabel.size() > 0 && post.placeLabel.size() <= 200))
           && post.createdAt is timestamp
           && ((!('startDate' in post) && !('endDate' in post))
             || (post.startDate is timestamp && post.endDate is timestamp
               && post.endDate >= post.startDate))
-          && post.imagePath == 'postcard-images/' + request.auth.uid + '/' + post.travelId + '/' + postId + '.jpg'
+          && validCoverPath(post)
           && validImageUrl(post.imageUrl)
           && (!('additionalImageUrls' in post) || validAdditionalImages(post.additionalImageUrls))
+          && validPostcardAudio(post)
+          && (!('dailySteps' in post) || validDailySteps(post.dailySteps))
           && (!('location' in post)
           || (post.location is map
             && post.location.keys().hasOnly(['latitude', 'longitude'])
@@ -93,7 +165,12 @@ service cloud.firestore {
       }
 
       allow read: if request.auth != null;
-      allow create: if request.auth != null && validPostcard();
+      allow create, update: if request.auth != null
+        && (resource == null || (resource.data.ownerId == request.auth.uid
+          && request.resource.data.travelId == resource.data.travelId
+          && request.resource.data.createdAt == resource.data.createdAt))
+        && validPostcard();
+      allow delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
     }
   }
 }

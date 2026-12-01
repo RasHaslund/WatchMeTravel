@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage';
+import { Platform } from 'react-native';
 
 export {
   createUserWithEmailAndPassword,
@@ -10,7 +11,7 @@ export {
   signOut,
   type User,
 } from 'firebase/auth';
-export { collection, doc, getDocFromServer, onSnapshot, query, setDoc, where } from 'firebase/firestore';
+export { collection, deleteDoc, deleteField, doc, getDocFromServer, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
 
 // web app's Firebase configuration
 const firebaseConfig = {
@@ -27,11 +28,32 @@ const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
 export const auth = getAuth(app);
 
+async function uploadMedia(path: string, data: Blob, contentType: string) {
+  const file = ref(getStorage(app), path);
+  await uploadBytes(file, data, { contentType });
+  return getDownloadURL(file);
+}
+
 export async function uploadImage(path: string, uri: string) {
   const response = await fetch(uri);
   if (!response.ok) throw new Error('Kunne ikke læse rejsebilledet.');
 
-  const file = ref(getStorage(app), path);
-  await uploadBytes(file, await response.blob(), { contentType: 'image/jpeg' });
-  return getDownloadURL(file);
+  return uploadMedia(path, await response.blob(), 'image/jpeg');
+}
+
+export async function uploadPostcardAudio(folder: string, uri: string) {
+  const maxBytes = 8 * 1024 * 1024;
+  const response = await fetch(uri);
+  if (!response.ok) throw new Error('Kunne ikke læse lydfilen.');
+
+  const audio = await response.blob();
+  if (!audio.size || audio.size > maxBytes) {
+    throw new Error('Lydfilen skal være mellem 1 byte og 8 MB.');
+  }
+
+  const isWebm = Platform.OS === 'web' && audio.type.startsWith('audio/webm');
+  const contentType = isWebm ? 'audio/webm' : 'audio/mp4';
+  const path = `${folder}/audio.${isWebm ? 'webm' : 'm4a'}`;
+  const audioUrl = await uploadMedia(path, audio, contentType);
+  return { audioPath: path, audioUrl };
 }

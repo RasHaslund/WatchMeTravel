@@ -1,10 +1,11 @@
 import CreateTravelForm from '@/components/Forms/CreateTravelForm';
 import ProfileAvatar from '@/components/ProfileAvatar';
 import * as ImagePicker from 'expo-image-picker';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Animated,
+  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -13,10 +14,13 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import TravelList from '../../components/TravelList';
+import TravelList from '../../components/travel/TravelList';
+import { confirmCardAction } from '../../lib/confirmCardAction';
 import { confirmLogout } from '../../lib/logout';
 import { updateAvatar, watchProfile, type Profile } from '../../lib/profiles';
 import { useSessionUser } from '../../lib/session';
+import { deleteTravel, type TravelPreview } from '../../lib/travels';
+import { formStyles } from '../../styles/formStyles';
 
 const AVATAR_SIZE = 50;
 
@@ -24,10 +28,14 @@ export default function MyTravelsScreen() {
   const { width } = useWindowDimensions();
 
   const [buttonScale] = useState(() => new Animated.Value(1));
-  const [showForm, setShowForm] = useState(false);
+  const [travelForm, setTravelForm] = useState<'create' | TravelPreview | null>(null);
+  const showForm = travelForm !== null;
+  const travelToEdit = travelForm === 'create' ? undefined : travelForm ?? undefined;
   const { top } = useSafeAreaInsets();
   const ownerId = useSessionUser()?.uid;
-  const [isCreatingTravel, setIsCreatingTravel] = useState(false);
+  const [isSavingTravel, setIsSavingTravel] = useState(false);
+  const deletingTravel = useRef(false);
+  const [travelActionError, setTravelActionError] = useState('');
   const [avatarStatus, setAvatarStatus] = useState('');
   const [isUpdatingAvatar, setIsUpdatingAvatar] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -58,6 +66,19 @@ export default function MyTravelsScreen() {
     ]);
   }
 
+  async function removeTravel(id: string) {
+    if (deletingTravel.current) return;
+    deletingTravel.current = true;
+    setTravelActionError('');
+    try {
+      await deleteTravel(id);
+    } catch {
+      setTravelActionError('Kunne ikke slette rejsen. Prøv igen.');
+    } finally {
+      deletingTravel.current = false;
+    }
+  }
+
   useEffect(() => {
     if (!ownerId) return;
     return watchProfile(ownerId, setProfile, () => setProfile(null));
@@ -78,7 +99,7 @@ export default function MyTravelsScreen() {
           <Pressable
             accessibilityRole="button"
             onPress={confirmChangeAvatar}
-            disabled={isCreatingTravel || isUpdatingAvatar}
+            disabled={isSavingTravel || isUpdatingAvatar}
             style={styles.avatarButton}
           >
             <ProfileAvatar size={AVATAR_SIZE} name={profile?.displayName ?? 'Ukendt'} avatarUrl={profile?.avatarUrl} />
@@ -88,7 +109,7 @@ export default function MyTravelsScreen() {
         <Pressable
           accessibilityRole="button"
           onPress={confirmLogout}
-          disabled={isCreatingTravel || isUpdatingAvatar}
+          disabled={isSavingTravel || isUpdatingAvatar}
           style={styles.logoutButton}
         >
           <Text style={styles.logoutText}>Log ud</Text>
@@ -106,12 +127,25 @@ export default function MyTravelsScreen() {
         </Text>
       </View>
 
-      {ownerId && <TravelList ownerId={ownerId} emptyText="Du har endnu ingen rejser." />}
+      {travelActionError !== '' && <Text accessibilityRole="alert" style={styles.error}>{travelActionError}</Text>}
+      {ownerId && (
+        <TravelList
+          ownerId={ownerId}
+          emptyText="Du har endnu ingen rejser."
+          onEdit={(travel) => confirmCardAction(
+            'Vil du redigere denne rejse?', 'Redigér', () => setTravelForm(travel),
+          )}
+          onDelete={(travel) => confirmCardAction(
+            'Ønsker du at slette denne rejse?', 'Slet', () => void removeTravel(travel.id),
+            'Rejsen fjernes fra oversigten. Postkort og filer bliver liggende.',
+          )}
+        />
+      )}
 
       {showForm && (
         <Pressable
-          onPress={() => setShowForm(false)}
-          disabled={isCreatingTravel}
+          onPress={() => setTravelForm(null)}
+          disabled={isSavingTravel}
           accessibilityRole="button"
           accessibilityLabel="Luk rejseformular"
           style={[
@@ -123,12 +157,13 @@ export default function MyTravelsScreen() {
 
       {ownerId && (
         <CreateTravelForm
-          key={ownerId}
+          key={travelToEdit?.id ?? ownerId}
           ownerId={ownerId}
+          travelToEdit={travelToEdit}
           visible={showForm}
-          isSaving={isCreatingTravel}
-          onSaved={() => setShowForm(false)}
-          onSavingChange={setIsCreatingTravel}
+          isSaving={isSavingTravel}
+          onSaved={() => setTravelForm(null)}
+          onSavingChange={setIsSavingTravel}
         />
       )}
 
@@ -137,17 +172,25 @@ export default function MyTravelsScreen() {
           <Pressable
             style={({ pressed }) => [
               styles.buttonAddTravel,
+              !showForm && formStyles.actionButtonWithIcon,
               showForm && styles.buttonCancelTravel,
               { width: width * 0.4, opacity: pressed ? 0.7 : 1 },
             ]}
             onPressIn={() => animateButtonScale(0.94, 90)}
             onPressOut={() => animateButtonScale(1, 140)}
-            onPress={() => setShowForm((wasOpen) => !wasOpen)}
-            disabled={isCreatingTravel}
+            onPress={() => setTravelForm(showForm ? null : 'create')}
+            disabled={isSavingTravel}
             accessibilityRole="button"
           >
+            {!showForm && (
+              <Image
+                source={require('../../assets/icons/MyTravels.png')}
+                style={[formStyles.actionIcon, styles.buttonAddTravelIcon]}
+                accessible={false}
+              />
+            )}
             <Text style={styles.buttonAddTravelText}>
-              {showForm ? 'Annuller' : '+ Ny rejse'}
+              {showForm ? 'Annuller' : 'Ny rejse'}
             </Text>
           </Pressable>
         </Animated.View>
@@ -166,10 +209,12 @@ const styles = StyleSheet.create({
 
   buttonAddTravel: {
     padding: 16,
+    paddingHorizontal: 8,
     backgroundColor: '#6d907c',
     borderRadius: 50,
     alignItems: 'center',
     alignSelf: 'center',
+    justifyContent: 'center',
     margin: 16,
     shadowColor: '#262e41',
     shadowOpacity: 0.45,
@@ -178,8 +223,10 @@ const styles = StyleSheet.create({
   buttonCancelTravel: {
     backgroundColor: '#A12636',
   },
+  buttonAddTravelIcon: { tintColor: '#fff' },
   buttonAddTravelText: {
     color: '#fff',
+    flexShrink: 1,
     fontSize: 16,
     fontWeight: 'bold',
   },
