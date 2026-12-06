@@ -1,5 +1,7 @@
 # WatchMeTravel
 
+https://github.com/RasHaslund/WatchMeTravel.git
+
 WatchMeTravel er en rejsedagbog udviklet som eksamensprojekt i React Native. Du kan samle postkort fra en rejse og lade andre brugere følge med i dine oplevelser.
 
 ## Funktioner
