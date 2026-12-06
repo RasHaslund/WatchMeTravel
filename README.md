@@ -1,29 +1,27 @@
 # WatchMeTravel
 
-## Kør mobilappen i iPhone-simulatoren
+WatchMeTravel er en rejsedagbog udviklet som eksamensprojekt i React Native. Du kan samle postkort fra en rejse og lade andre brugere følge med i dine oplevelser.
 
-```sh
-npm ci
-npm run ios
+## Funktioner
+
+- Opret en profil, og log ind med e-mail og adgangskode.
+- Opret rejser med sted, datoer og forsidebillede under **Mine rejser**.
+- Opret postkort med et billede og en note, og find dem igen på den tilhørende rejse.
+- Se andre brugeres profiler, rejser og postkort under **Andres rejser**.
+
+## Teknologi
+
+Appen er bygget med **React Native, Expo Router og TypeScript**. Firebase Auth håndterer login, Firestore gemmer profiler, rejser og postkort, og Firebase Storage gemmer billedfilerne.
+
+## Kør appen på iOS
+
+Brug macOS med Xcode og en iPhone-simulator. Læg `GoogleService-Info.plist` fra dit Firebase-projekt på den sti, der er angivet i `app.json`. Firebase-projektet skal have e-mail-login, Firestore og Storage aktiveret med appens adgangsregler.
+
+Kør fra projektmappen:
+
+```bash
+npm install
+npx expo run:ios
 ```
 
-Expo bygger en development client med React Native Firebase. iOS-registreringen har bundle-ID `com.watchmetravel.app` i det eksisterende Firebase-projekt `watchmetravel`. Læg den tilhørende `GoogleService-Info.plist` ved siden af `app.json`, hvis filen mangler lokalt. Til senere opstart med den installerede app kan du bruge `npm start`. Webversionen bruger samme Firebase-projekt via Firebase JS SDK og starter med `npm run web`.
-
-## Billeder i Firebase
-
-| Billede | Sti i Storage | Felter i Firestore |
-| --- | --- | --- |
-| Profilbillede | `profile-avatars/{uid}/avatar.jpg` | `users/{uid}`: `avatarPath`, `avatarUrl` |
-| Rejseforside | `travel-covers/{uid}/{travelId}.jpg` | `travels/{travelId}`: `coverImagePath`, `coverImageUrl` |
-| Postkortbillede | `postcard-images/{uid}/{travelId}/{postId}.jpg` | `postcards/{postId}`: `imagePath`, `imageUrl`, `travelId`, `ownerId` |
-
-Indloggede brugere kan læse de delte billeder. Skrivning er begrænset til brugerens egen Storage-sti, og Firestore kontrollerer, at et postkort hører til brugerens egen rejse. Eksisterende rejser med en URL læses fortsat af appen. Profiler uden en avatar-URL vises med brugerens initialer.
-
-Reglerne ligger i `firestore.rules` og `firebase-storage.rules` og kan publiceres med `firebase deploy --only firestore:rules,storage --project watchmetravel`.
-
-## Demo med to konti
-
-1. Log ind som konto A på simulatoren. Åbn **Mine rejser**, vælg en forside og gem rejsen.
-2. Log ud, og log ind som konto B. Find A under **Andres rejser**, og kontrollér, at forsiden vises.
-3. Log ind som A igen. Prøv **Skift profilbillede**, og åbn rejsen for at oprette et postkort med billede.
-4. Log ind som B, og kontrollér, at det nye profilbillede og postkortbilledet vises.
+Brug appens development build til at afprøve billedupload.
